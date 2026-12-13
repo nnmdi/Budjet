@@ -6,7 +6,7 @@ import express from "express";
 import { AppError, Store } from "./store";
 
 export function createApp(
-  store: Store,
+  store: { [K in keyof Omit<Store, "db" | "close">]: Store[K] extends (...args: infer A) => infer R ? (...args: A) => R | Promise<Awaited<R>> : Store[K] },
   options: {
     origin: string;
     production?: boolean;
@@ -120,8 +120,8 @@ export function createApp(
     pending.add(job);
   };
   app.locals.drainEmail = () => Promise.allSettled([...pending]);
-  const sendToken = (email: string, purpose: "verify" | "reset") => {
-    const item = store.issueEmailToken(email, purpose);
+  const sendToken = async (email: string, purpose: "verify" | "reset") => {
+    const item = await store.issueEmailToken(email, purpose);
     if (!item) return;
     const link = accountLink(
       options.publicAppUrl || options.origin,
@@ -143,7 +143,7 @@ export function createApp(
             : `Open this link to choose a new Cash Diet password:\n\n${link}\n\nThis link expires in 30 minutes and works once. If you did not request this, ignore the email. Never share this link.`,
         });
       } catch (error) {
-        store.discardEmailToken(item.token);
+        await store.discardEmailToken(item.token);
         throw error;
       }
     });
@@ -170,9 +170,9 @@ export function createApp(
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
   app.get(
     "/api/ready",
-    route((_req, res) => {
+    route(async (_req, res) => {
       try {
-        if (!store.ready() || !mailer?.ready) throw new Error();
+        if (!(await store.ready()) || !mailer?.ready) throw new Error();
         res.json({ ok: true });
       } catch {
         res.status(503).json({ ok: false });
@@ -182,7 +182,7 @@ export function createApp(
   app.post(
     "/api/auth/register",
     route(async (req, res) => {
-      limit(`auth:${req.ip}`, 20);
+      await limit(`auth:${req.ip}`, 20);
       if (!mailer?.ready)
         throw new AppError(503, "Email service is not configured.");
       const body = req.body || {};
@@ -198,7 +198,7 @@ export function createApp(
           body.password,
           body.timeZone,
         );
-        sendToken(body.email, "verify");
+        await sendToken(body.email, "verify");
       } catch (error) {
         if (!(error instanceof AppError && error.status === 409)) throw error;
       }
@@ -211,10 +211,10 @@ export function createApp(
   app.post(
     "/api/auth/login",
     route(async (req, res) => {
-      limit(`auth:${req.ip}`, 20);
+      await limit(`auth:${req.ip}`, 20);
       const user = await store.login(req.body?.email, req.body?.password);
-      store.logout(token(req));
-      const session = store.session(user.id, user.authVersion);
+      await store.logout(token(req));
+      const session = await store.session(user.id, user.authVersion);
       const { authVersion, ...publicUser } = user;
       res.setHeader("Set-Cookie", cookie(session));
       res.json({ user: publicUser });
@@ -231,7 +231,7 @@ export function createApp(
     app.post(
       `/api/auth/${endpoint}`,
       route(async (req, res) => {
-        limit(`email-ip:${req.ip}`, 15);
+        await limit(`email-ip:${req.ip}`, 15);
         if (!mailer?.ready)
           throw new AppError(503, "Email service is not configured.");
         const email =
@@ -240,8 +240,8 @@ export function createApp(
             : "";
         if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254)
           throw new AppError(400, "Enter a valid email address.");
-        limit(`email-address:${email}`, 3, 3600000);
-        sendToken(email, purpose);
+        await limit(`email-address:${email}`, 3, 3600000);
+        await sendToken(email, purpose);
         await delay(150);
         res.status(202).json(accepted);
       }),
@@ -250,7 +250,7 @@ export function createApp(
   app.post(
     "/api/auth/verify-email",
     route(async (req, res) => {
-      limit(`token:${req.ip}`, 20);
+      await limit(`token:${req.ip}`, 20);
       await store.verifyEmail(req.body?.token, req.body?.password);
       res.setHeader("Set-Cookie", cookie("", true));
       res.json({ message: "Email confirmed. Sign in with your password." });
@@ -259,7 +259,7 @@ export function createApp(
   app.post(
     "/api/auth/reset-password",
     route(async (req, res) => {
-      limit(`token:${req.ip}`, 20);
+      await limit(`token:${req.ip}`, 20);
       if (req.body?.password !== req.body?.confirmPassword)
         throw new AppError(400, "The passwords do not match.");
       const user = await store.resetPassword(
@@ -284,19 +284,19 @@ export function createApp(
   );
   app.get(
     "/api/auth/me",
-    route((req, res) => res.json({ user: store.user(token(req)) })),
+    route(async (req, res) => res.json({ user: await store.user(token(req)) })),
   );
   app.post(
     "/api/auth/logout",
-    route((req, res) => {
-      store.logout(token(req));
+    route(async (req, res) => {
+      await store.logout(token(req));
       res.setHeader("Set-Cookie", cookie("", true));
       res.json({ success: true });
     }),
   );
-  app.use("/api", (req, res, next) => {
+  app.use("/api", async (req, res, next) => {
     try {
-      res.locals.user = store.user(token(req));
+      res.locals.user = await store.user(token(req));
       next();
     } catch (e) {
       next(e);
@@ -305,17 +305,17 @@ export function createApp(
   // The authentication middleware above deliberately resolves the account before any ledger route.
   app.get(
     "/api/workspace",
-    route((_req, res) =>
+    route(async (_req, res) =>
       res.json(
-        store.read(`personal:${res.locals.user.id}`, res.locals.user.id),
+        await store.read(`personal:${res.locals.user.id}`, res.locals.user.id),
       ),
     ),
   );
   app.put(
     "/api/workspace",
-    route((req, res) =>
+    route(async (req, res) =>
       res.json(
-        store.write(
+        await store.write(
           `personal:${res.locals.user.id}`,
           res.locals.user.id,
           req.body.ledger,
@@ -326,37 +326,37 @@ export function createApp(
   );
   app.get(
     "/api/rooms",
-    route((_req, res) =>
-      res.json({ rooms: store.roomsForUser(res.locals.user.id) }),
+    route(async (_req, res) =>
+      res.json({ rooms: await store.roomsForUser(res.locals.user.id) }),
     ),
   );
   app.post(
     "/api/rooms",
-    route((req, res) => {
-      limit(`rooms:${res.locals.user.id}`, 30);
-      res.json(store.createRoom(res.locals.user.id, req.body.ledger));
+    route(async (req, res) => {
+      await limit(`rooms:${res.locals.user.id}`, 30);
+      res.json(await store.createRoom(res.locals.user.id, req.body.ledger));
     }),
   );
   app.post(
     "/api/rooms/:id/join",
-    route((req, res) => {
-      limit(`join:${res.locals.user.id}`, 30);
+    route(async (req, res) => {
+      await limit(`join:${res.locals.user.id}`, 30);
       res.json(
-        store.join(String(req.params.id), res.locals.user.id, req.body.token),
+        await store.join(String(req.params.id), res.locals.user.id, req.body.token),
       );
     }),
   );
   app.get(
     "/api/rooms/:id",
-    route((req, res) =>
-      res.json(store.read(String(req.params.id), res.locals.user.id)),
+    route(async (req, res) =>
+      res.json(await store.read(String(req.params.id), res.locals.user.id)),
     ),
   );
   app.put(
     "/api/rooms/:id",
-    route((req, res) =>
+    route(async (req, res) =>
       res.json(
-        store.write(
+        await store.write(
           String(req.params.id),
           res.locals.user.id,
           req.body.ledger,
@@ -367,22 +367,22 @@ export function createApp(
   );
   app.post(
     "/api/rooms/:id/invite",
-    route((req, res) =>
-      res.json(store.rotateInvite(String(req.params.id), res.locals.user.id)),
+    route(async (req, res) =>
+      res.json(await store.rotateInvite(String(req.params.id), res.locals.user.id)),
     ),
   );
   app.get(
     "/api/rooms/:id/members",
-    route((req, res) =>
+    route(async (req, res) =>
       res.json({
-        members: store.members(String(req.params.id), res.locals.user.id),
+        members: await store.members(String(req.params.id), res.locals.user.id),
       }),
     ),
   );
   app.delete(
     "/api/rooms/:id/members/:userId",
-    route((req, res) => {
-      store.revoke(
+    route(async (req, res) => {
+      await store.revoke(
         String(req.params.id),
         res.locals.user.id,
         String(req.params.userId),
