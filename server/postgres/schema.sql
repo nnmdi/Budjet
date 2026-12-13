@@ -1,0 +1,15 @@
+BEGIN;
+CREATE TABLE users(id text PRIMARY KEY,email text NOT NULL UNIQUE,name text NOT NULL,password text NOT NULL,verified_at bigint,auth_version integer NOT NULL DEFAULT 0);
+CREATE TABLE sessions(hash text PRIMARY KEY,user_id text NOT NULL REFERENCES users ON DELETE CASCADE,expires bigint NOT NULL);
+CREATE TABLE email_tokens(hash text PRIMARY KEY,user_id text NOT NULL REFERENCES users ON DELETE CASCADE,purpose text NOT NULL CHECK(purpose IN ('verify','reset')),expires bigint NOT NULL);
+CREATE INDEX email_token_user ON email_tokens(user_id,purpose);
+CREATE TABLE auth_limits(key text PRIMARY KEY,count integer NOT NULL,expires bigint NOT NULL);
+CREATE INDEX auth_limit_expiry ON auth_limits(expires);
+CREATE TABLE ledgers(id text PRIMARY KEY,owner text NOT NULL REFERENCES users,kind text NOT NULL CHECK(kind IN ('personal','room')),version bigint NOT NULL CHECK(version>0),invite text,time_zone text NOT NULL);
+CREATE TABLE members(ledger_id text REFERENCES ledgers ON DELETE CASCADE,user_id text REFERENCES users ON DELETE CASCADE,PRIMARY KEY(ledger_id,user_id));
+CREATE TABLE budgets(ledger_id text REFERENCES ledgers ON DELETE CASCADE,id text,name text NOT NULL,created date NOT NULL,opening_balance_cents bigint NOT NULL CHECK(abs(opening_balance_cents)<=1000000000000),target_balance_cents bigint,position integer NOT NULL,PRIMARY KEY(ledger_id,id),UNIQUE(ledger_id,name),UNIQUE(ledger_id,position));
+CREATE TABLE transactions(ledger_id text NOT NULL,id text NOT NULL,budget_id text NOT NULL,date date NOT NULL,type text NOT NULL CHECK(type IN ('profit','expense')),amount_cents bigint NOT NULL CHECK(amount_cents BETWEEN 1 AND 1000000000000),description text NOT NULL,recurrence text NOT NULL,import_key text,position integer NOT NULL,PRIMARY KEY(ledger_id,id),UNIQUE(ledger_id,position),FOREIGN KEY(ledger_id,budget_id) REFERENCES budgets ON DELETE CASCADE);
+CREATE INDEX transactions_budget_date ON transactions(ledger_id,budget_id,date);
+CREATE TABLE bills(ledger_id text REFERENCES ledgers ON DELETE CASCADE,id text,budget_id text,name text NOT NULL,amount_cents bigint NOT NULL CHECK(amount_cents BETWEEN 1 AND 1000000000000),frequency text NOT NULL CHECK(frequency IN ('Daily','Weekly','Bi-weekly','Monthly','Yearly')),type text NOT NULL CHECK(type IN ('profit','expense')),icon text NOT NULL CHECK(icon IN ('subscription','rent','salary')),due_date date NOT NULL,anchor_date date NOT NULL,position integer NOT NULL,PRIMARY KEY(ledger_id,id),UNIQUE(ledger_id,position),FOREIGN KEY(ledger_id,budget_id) REFERENCES budgets ON DELETE CASCADE);
+CREATE INDEX bills_due ON bills(ledger_id,due_date);
+COMMIT;
