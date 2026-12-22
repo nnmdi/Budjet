@@ -39,6 +39,7 @@ import ProjectionInsights from "./components/ProjectionInsights";
 import RecentActivity from "./components/RecentActivity";
 import DueToday, { RecurringBill } from "./components/DueToday";
 import SmartProjections from "./components/SmartProjections";
+import AdvisoryScenarioPanel from "./components/AdvisoryScenarioPanel";
 import Calculator from "./components/Calculator";
 import CollaborationHub from "./components/CollaborationHub";
 import Toast, { ToastItem } from "./components/Toast";
@@ -769,12 +770,26 @@ export default function App() {
               />
             </div>
           ) : currentTab === "projections" ? (
-            // Tab: Smart Projections & Asset Forecasts
-            <SmartProjections
-              budgets={budgets}
-              transactions={transactions}
-              dueBills={dueBills}
-            />
+            // Read-only scenario comparison; retain the legacy experimental view.
+            <div className="space-y-6 max-w-7xl mx-auto">
+              <AdvisoryScenarioPanel
+                budgets={budgets}
+                transactions={transactions}
+                timeZone={workspace.ledger.timeZone}
+              />
+              <details className="rounded-2xl border border-slate-200 bg-white p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+                  Legacy experimental forecast
+                </summary>
+                <div className="mt-4">
+                  <SmartProjections
+                    budgets={budgets}
+                    transactions={transactions}
+                    dueBills={dueBills}
+                  />
+                </div>
+              </details>
+            </div>
           ) : currentTab === "settings" ? (
             <div className="bg-white border border-slate-200 rounded-xl p-6 max-w-2xl space-y-4 text-slate-700">
               <h3 className="text-lg font-bold text-slate-900">
