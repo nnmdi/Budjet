@@ -4,6 +4,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("PORT must be an integer from 1 to 65535.");
+  const dbDriver = env.DB_DRIVER || "sqlite";
+  if (dbDriver !== "sqlite" && dbDriver !== "postgres")
+    throw new Error("DB_DRIVER must be sqlite or postgres.");
+  if (production && dbDriver === "postgres")
+    throw new Error("PostgreSQL production mode is not enabled yet.");
+  const localSkipEmailVerification =
+    env.LOCAL_SKIP_EMAIL_VERIFICATION === "true";
+  if (localSkipEmailVerification && env.NODE_ENV !== "development")
+    throw new Error(
+      "Skipping email verification requires explicit local development mode.",
+    );
   const origin = env.APP_URL || `http://localhost:${port}`;
   const cors = (env.CORS_ORIGINS || "")
     .split(",")
@@ -48,6 +59,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     throw new Error("Cross-site cookies require production HTTPS.");
   return {
     production,
+    dbDriver,
+    localSkipEmailVerification,
     port,
     origin,
     cors,

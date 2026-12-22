@@ -1,0 +1,57 @@
+name: PostgreSQL integration
+on:
+  pull_request:
+  push:
+    branches: [main, cash-diet-v2]
+  workflow_dispatch:
+    inputs:
+      run_benchmark:
+        description: Run the 1k/10k/50k PostgreSQL benchmark
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: cash-diet-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:postgres
+        env:
+          NODE_ENV: test
+          LOCAL_SKIP_EMAIL_VERIFICATION: "false"
+          CASH_DIET_TEST_DATABASE_URL: postgres://postgres:cash-diet-ci-only@127.0.0.1:5432/postgres
+      - name: Run optional persistence benchmark
+        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        run: npm run --silent bench:postgres > postgres-benchmark-results.json
+        env:
+          NODE_ENV: test
+          LOCAL_SKIP_EMAIL_VERIFICATION: "false"
+          CASH_DIET_TEST_DATABASE_URL: postgres://postgres:cash-diet-ci-only@127.0.0.1:5432/postgres
+      - name: Upload benchmark results
+        if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: cash-diet-postgres-benchmark
+          path: postgres-benchmark-results.json

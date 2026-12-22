@@ -13,3 +13,8 @@ rooms_db.json
 *.sqlite
 *.sqlite-*
 backups/
+
+# Local database certificates and keys
+certs/
+*.pem
+*.key

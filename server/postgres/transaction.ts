@@ -15,7 +15,10 @@ export async function inTransaction<T>(
   const client = await pool.connect();
   let discard = false;
   try {
-    await client.query("BEGIN");
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    await client.query(
+      "SET LOCAL statement_timeout = '30s'; SET LOCAL lock_timeout = '15s'",
+    );
     const result = await work(client);
     await client.query("COMMIT");
     return result;

@@ -1,6 +1,8 @@
 import "dotenv/config";
 import path from "node:path";
 import { Store } from "./server/store";
+import { PostgresStore } from "./server/postgres/store";
+import { createPostgresPool } from "./server/postgres/pool";
 import { createApp } from "./server/app";
 import { createMailer } from "./server/mail";
 import { loadConfig } from "./server/config";
@@ -8,7 +10,26 @@ import express from "express";
 async function start() {
   const config = loadConfig();
   const mailer = createMailer();
-  const store = new Store(path.join(config.dataDir, "cash-diet.sqlite"));
+  const usePostgres = config.dbDriver === "postgres";
+
+  const store = usePostgres
+    ? new PostgresStore(createPostgresPool())
+    : new Store(path.join(config.dataDir, "cash-diet.sqlite"));
+
+  try {
+    if (!(await store.ready()))
+      throw new Error("Database readiness check failed.");
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
+
+  console.log(
+    JSON.stringify({
+      event: "database_connected",
+      driver: usePostgres ? "postgres" : "sqlite",
+    }),
+  );
   const app = createApp(store, {
     ...config,
     mailer,
@@ -26,8 +47,13 @@ async function start() {
     app.use(express.static(dist));
     app.get("*", (_req, res) => res.sendFile(path.join(dist, "index.html")));
   }
-  const server = app.listen(config.port, "0.0.0.0", () =>
-    console.log(JSON.stringify({ event: "server_started", port: config.port })),
+  const server = app.listen(
+    config.port,
+    usePostgres || config.localSkipEmailVerification ? "127.0.0.1" : "0.0.0.0",
+    () =>
+      console.log(
+        JSON.stringify({ event: "server_started", port: config.port }),
+      ),
   );
   server.requestTimeout = 30000;
   server.headersTimeout = 10000;
@@ -39,7 +65,7 @@ async function start() {
     deadline.unref();
     server.close(async () => {
       await app.locals.drainEmail();
-      store.close();
+      await store.close();
       clearTimeout(deadline);
       process.exit(0);
     });
@@ -50,7 +76,11 @@ async function start() {
 }
 start().catch((error) => {
   console.error(
-    JSON.stringify({ event: "startup_failed", message: error.message }),
+    JSON.stringify({
+      event: "startup_failed",
+      message:
+        "Check application configuration, certificate, database schema and connectivity.",
+    }),
   );
   process.exitCode = 1;
 });

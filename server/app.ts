@@ -6,10 +6,17 @@ import express from "express";
 import { AppError, Store } from "./store";
 
 export function createApp(
-  store: { [K in keyof Omit<Store, "db" | "close">]: Store[K] extends (...args: infer A) => infer R ? (...args: A) => R | Promise<Awaited<R>> : Store[K] },
+  store: {
+    [K in keyof Omit<Store, "db" | "close">]: Store[K] extends (
+      ...args: infer A
+    ) => infer R
+      ? (...args: A) => R | Promise<Awaited<R>>
+      : Store[K];
+  },
   options: {
     origin: string;
     production?: boolean;
+    localSkipEmailVerification?: boolean;
     crossSite?: boolean;
     cors?: string[];
     mailer?: Mailer;
@@ -186,7 +193,7 @@ export function createApp(
       if (!mailer?.ready)
         throw new AppError(503, "Email service is not configured.");
       const body = req.body || {};
-      limit(
+      await limit(
         `email-address:${String(body.email).trim().toLowerCase()}`,
         3,
         3600000,
@@ -204,7 +211,9 @@ export function createApp(
       }
       res.status(202).json({
         message:
-          "Check your inbox to confirm your email. If you already have an account, sign in or use password recovery.",
+          options.localSkipEmailVerification && !options.production
+            ? "Local testing mode: new test accounts can sign in without an email. If you already have an account, sign in or use password recovery."
+            : "Check your inbox to confirm your email. If you already have an account, sign in or use password recovery.",
       });
     }),
   );
@@ -342,7 +351,11 @@ export function createApp(
     route(async (req, res) => {
       await limit(`join:${res.locals.user.id}`, 30);
       res.json(
-        await store.join(String(req.params.id), res.locals.user.id, req.body.token),
+        await store.join(
+          String(req.params.id),
+          res.locals.user.id,
+          req.body.token,
+        ),
       );
     }),
   );
@@ -368,7 +381,9 @@ export function createApp(
   app.post(
     "/api/rooms/:id/invite",
     route(async (req, res) =>
-      res.json(await store.rotateInvite(String(req.params.id), res.locals.user.id)),
+      res.json(
+        await store.rotateInvite(String(req.params.id), res.locals.user.id),
+      ),
     ),
   );
   app.get(

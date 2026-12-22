@@ -97,13 +97,23 @@ export class Store {
       id: randomUUID(),
       email,
       name: name.trim(),
-      emailVerified: false,
+      emailVerified:
+        process.env.NODE_ENV === "development" &&
+        process.env.LOCAL_SKIP_EMAIL_VERIFICATION === "true",
     };
     this.db.exec("BEGIN IMMEDIATE");
     try {
       this.db
-        .prepare("INSERT INTO users(id,email,name,password) VALUES(?,?,?,?)")
-        .run(user.id, email, user.name, hashed);
+        .prepare(
+          "INSERT INTO users(id,email,name,password,verified_at) VALUES(?,?,?,?,?)",
+        )
+        .run(
+          user.id,
+          email,
+          user.name,
+          hashed,
+          user.emailVerified ? Date.now() : null,
+        );
       this.db
         .prepare("INSERT INTO ledgers VALUES(?,?,?,?,?,NULL)")
         .run(

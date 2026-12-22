@@ -12,3 +12,7 @@ rooms_db.json
 *.sqlite
 *.sqlite-*
 *.log
+
+certs
+*.pem
+*.key

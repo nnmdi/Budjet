@@ -1,0 +1,614 @@
+{
+  "methodology": {
+    "trialsPerMode": 8,
+    "warmupsPerMode": 1,
+    "scope": "One description edit, transaction begin/settings/commit, normalization/mapping and database write; excludes seeding, verification, HTTP and read-back",
+    "percentile": "nearest rank",
+    "node": "v24.24.0",
+    "platform": "linux",
+    "architecture": "x64",
+    "postgres": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+    "fsync": "on",
+    "synchronousCommit": "on"
+  },
+  "results": [
+    {
+      "size": 1000,
+      "legacy": {
+        "p50Ms": 157.01,
+        "p95Ms": 209.72,
+        "queryCalls": 1012,
+        "transactionRowsRewritten": 1000,
+        "samples": [
+          {
+            "elapsedMs": 157.99,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 209.72,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 196.48,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 130.45,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 145.93,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 174.5,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 157.01,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          },
+          {
+            "elapsedMs": 141.88,
+            "queryCalls": 1012,
+            "transactionRowsRewritten": 1000
+          }
+        ]
+      },
+      "incremental": {
+        "p50Ms": 21.04,
+        "p95Ms": 29.26,
+        "queryCalls": 13,
+        "transactionRowsRewritten": 1,
+        "samples": [
+          {
+            "elapsedMs": 18.84,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 18.03,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 22.55,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 21.04,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 23.83,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 24.54,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 18.93,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 29.26,
+            "queryCalls": 13,
+            "transactionRowsRewritten": 1
+          }
+        ]
+      },
+      "medianSpeedup": 7.46,
+      "queryReductionPercent": 98.72,
+      "queryPlan": {
+        "Plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Sorted",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.28,
+          "Total Cost": 35.85,
+          "Plan Rows": 16,
+          "Plan Width": 36,
+          "Actual Startup Time": 0.018,
+          "Actual Total Time": 0.029,
+          "Actual Rows": 17,
+          "Actual Loops": 1,
+          "Group Key": [
+            "date"
+          ],
+          "Shared Hit Blocks": 19,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "transactions_budget_date",
+              "Relation Name": "transactions",
+              "Alias": "transactions",
+              "Startup Cost": 0.28,
+              "Total Cost": 35.49,
+              "Plan Rows": 16,
+              "Plan Width": 19,
+              "Actual Startup Time": 0.009,
+              "Actual Total Time": 0.015,
+              "Actual Rows": 17,
+              "Actual Loops": 1,
+              "Index Cond": "((ledger_id = 'incremental-1000'::text) AND (budget_id = 'b0'::text) AND (date >= '2026-06-01'::date) AND (date < '2026-07-01'::date))",
+              "Rows Removed by Index Recheck": 0,
+              "Shared Hit Blocks": 19,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 56,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.218,
+        "Triggers": [],
+        "Execution Time": 0.044
+      }
+    },
+    {
+      "size": 10000,
+      "legacy": {
+        "p50Ms": 1541.79,
+        "p95Ms": 1723.97,
+        "queryCalls": 10012,
+        "transactionRowsRewritten": 10000,
+        "samples": [
+          {
+            "elapsedMs": 1481.35,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1548.92,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1648.97,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1475.88,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1605.38,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1723.97,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1413.41,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          },
+          {
+            "elapsedMs": 1541.79,
+            "queryCalls": 10012,
+            "transactionRowsRewritten": 10000
+          }
+        ]
+      },
+      "incremental": {
+        "p50Ms": 160.3,
+        "p95Ms": 180.93,
+        "queryCalls": 22,
+        "transactionRowsRewritten": 1,
+        "samples": [
+          {
+            "elapsedMs": 160.3,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 150.98,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 180.93,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 163.19,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 178.41,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 156.52,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 155.3,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 171.08,
+            "queryCalls": 22,
+            "transactionRowsRewritten": 1
+          }
+        ]
+      },
+      "medianSpeedup": 9.62,
+      "queryReductionPercent": 99.78,
+      "queryPlan": {
+        "Plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Sorted",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.29,
+          "Total Cost": 379.37,
+          "Plan Rows": 138,
+          "Plan Width": 36,
+          "Actual Startup Time": 0.032,
+          "Actual Total Time": 0.15,
+          "Actual Rows": 28,
+          "Actual Loops": 1,
+          "Group Key": [
+            "date"
+          ],
+          "Shared Hit Blocks": 183,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "transactions_budget_date",
+              "Relation Name": "transactions",
+              "Alias": "transactions",
+              "Startup Cost": 0.29,
+              "Total Cost": 375.82,
+              "Plan Rows": 183,
+              "Plan Width": 19,
+              "Actual Startup Time": 0.013,
+              "Actual Total Time": 0.113,
+              "Actual Rows": 180,
+              "Actual Loops": 1,
+              "Index Cond": "((ledger_id = 'incremental-10000'::text) AND (budget_id = 'b0'::text) AND (date >= '2026-06-01'::date) AND (date < '2026-07-01'::date))",
+              "Rows Removed by Index Recheck": 0,
+              "Shared Hit Blocks": 183,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 49,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.237,
+        "Triggers": [],
+        "Execution Time": 0.171
+      }
+    },
+    {
+      "size": 50000,
+      "legacy": {
+        "p50Ms": 6623.43,
+        "p95Ms": 7144.52,
+        "queryCalls": 50012,
+        "transactionRowsRewritten": 50000,
+        "samples": [
+          {
+            "elapsedMs": 6890.13,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 6932.03,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 7144.52,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 6958.34,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 6543.48,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 5887.68,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 6623.43,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          },
+          {
+            "elapsedMs": 6541.73,
+            "queryCalls": 50012,
+            "transactionRowsRewritten": 50000
+          }
+        ]
+      },
+      "incremental": {
+        "p50Ms": 832.12,
+        "p95Ms": 991.76,
+        "queryCalls": 62,
+        "transactionRowsRewritten": 1,
+        "samples": [
+          {
+            "elapsedMs": 991.76,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 887.51,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 855.84,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 862.9,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 824.35,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 814.57,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 832.12,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          },
+          {
+            "elapsedMs": 810.97,
+            "queryCalls": 62,
+            "transactionRowsRewritten": 1
+          }
+        ]
+      },
+      "medianSpeedup": 7.96,
+      "queryReductionPercent": 99.88,
+      "queryPlan": {
+        "Plan": {
+          "Node Type": "Sort",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 2648.41,
+          "Total Cost": 2649.14,
+          "Plan Rows": 291,
+          "Plan Width": 36,
+          "Actual Startup Time": 0.623,
+          "Actual Total Time": 0.625,
+          "Actual Rows": 28,
+          "Actual Loops": 1,
+          "Sort Key": [
+            "date"
+          ],
+          "Sort Method": "quicksort",
+          "Sort Space Used": 25,
+          "Sort Space Type": "Memory",
+          "Shared Hit Blocks": 233,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Aggregate",
+              "Strategy": "Hashed",
+              "Partial Mode": "Simple",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 2632.86,
+              "Total Cost": 2636.5,
+              "Plan Rows": 291,
+              "Plan Width": 36,
+              "Actual Startup Time": 0.61,
+              "Actual Total Time": 0.616,
+              "Actual Rows": 28,
+              "Actual Loops": 1,
+              "Group Key": [
+                "date"
+              ],
+              "Planned Partitions": 0,
+              "HashAgg Batches": 1,
+              "Peak Memory Usage": 37,
+              "Disk Usage": 0,
+              "Shared Hit Blocks": 233,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Bitmap Heap Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "transactions",
+                  "Alias": "transactions",
+                  "Startup Cost": 33.99,
+                  "Total Cost": 2623.96,
+                  "Plan Rows": 890,
+                  "Plan Width": 19,
+                  "Actual Startup Time": 0.068,
+                  "Actual Total Time": 0.411,
+                  "Actual Rows": 908,
+                  "Actual Loops": 1,
+                  "Recheck Cond": "((ledger_id = 'incremental-50000'::text) AND (budget_id = 'b0'::text) AND (date >= '2026-06-01'::date) AND (date < '2026-07-01'::date))",
+                  "Rows Removed by Index Recheck": 0,
+                  "Exact Heap Blocks": 229,
+                  "Lossy Heap Blocks": 0,
+                  "Shared Hit Blocks": 233,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Bitmap Index Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Index Name": "transactions_budget_date",
+                      "Startup Cost": 0,
+                      "Total Cost": 33.77,
+                      "Plan Rows": 890,
+                      "Plan Width": 0,
+                      "Actual Startup Time": 0.048,
+                      "Actual Total Time": 0.048,
+                      "Actual Rows": 908,
+                      "Actual Loops": 1,
+                      "Index Cond": "((ledger_id = 'incremental-50000'::text) AND (budget_id = 'b0'::text) AND (date >= '2026-06-01'::date) AND (date < '2026-07-01'::date))",
+                      "Shared Hit Blocks": 4,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 19,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.179,
+        "Triggers": [],
+        "Execution Time": 0.651
+      }
+    }
+  ]
+}
