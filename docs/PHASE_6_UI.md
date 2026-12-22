@@ -1,0 +1,48 @@
+# Phase 6 — Cash Diet interface redesign
+
+The application moves from the forest-dark theme to a light-first, desktop-focused
+design. Forest green is reserved for the brand and primary actions, with neutral
+white/charcoal surfaces, red expense/critical indicators, and amber warnings.
+No external font request is required. The same palette applies to account forms,
+workspace navigation, budgets, transaction tables, CSV import, forecasts,
+calculator, bills, spending alerts, collaboration and dialogs.
+
+## Changes
+- Total posted balance, posted income this month, posted spending this month:
+  calculated from the accepted ledger, using its timezone and integer cents.
+- Budget cards show actual available balances and goal progress, with a trend
+  only for at least two posted entries. An insufficient history state does not
+  imply growth or a forecast. Negative balances are labeled explicitly.
+- Recent activity renders the ledger's posted/scheduled status rather than
+  assigning a status to a merchant's name.
+- View All navigates to Budgets; Settings is reachable in the navigation.
+  Add Transaction navigates into a budget regardless of the current tab.
+- Rounded panels, clearer contrast, focus styles, readable form controls,
+  reduced-motion support and responsive layouts. Existing authentication,
+  import/export, history/undo, budget, billing and collaboration logic remains.
+- A redundant archive button that only displayed a help message was removed;
+  ledger records are still retained and can be exported using Export backup.
+  Test-only account and ledger fixtures remain in tests, never in app startup.
+
+## Local acceptance on Mac
+1. Use the updated development source, preserving the private .env and CA file.
+2. Run npm ci, npm run lint, and npm test.
+3. Start:
+   NODE_ENV=development DB_DRIVER=postgres LOCAL_SKIP_EMAIL_VERIFICATION=true npm run dev
+4. Open http://localhost:3000. Verify the sign-in view, dashboard, budget detail,
+   expense/income labels, CSV import, spending guard, forecasts, calculator and
+   shared-workspace dialog. Test keyboard focus and a narrow viewport.
+5. Verify one temporary budget and transaction persist after reload; delete the
+   temporary records afterward. Never use the development email bypass in production.
+
+## Validation
+Three new UI tests cover the displayed monthly totals and navigation, negative
+balances/empty trend states, and actual posting status. The 74 prior application
+tests are retained. TypeScript and both build modes are checked. PostgreSQL
+integration remains in GitHub Actions; the redesign does not change schema,
+credentials, server routes, or persistence mechanisms.
+
+The local browser executable was unavailable in the development workspace, so
+visual rendering and macOS Safari/Chrome acceptance remain pending. Build emits
+the existing non-blocking Vite chunk-size warning. No production deployment or
+database migration is included in this phase.

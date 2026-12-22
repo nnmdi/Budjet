@@ -435,9 +435,9 @@ export default function ImportTransactions({
   return (
     <div
       id="import-module-panel"
-      className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6 text-white font-sans"
+      className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xl space-y-6 text-slate-900 font-sans"
     >
-      <label className="block text-xs text-slate-300">
+      <label className="block text-xs text-slate-700">
         <input
           type="checkbox"
           checked={positiveIsExpense}
@@ -451,20 +451,20 @@ export default function ImportTransactions({
         when a Type column is mapped).
       </label>
       {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-1.5 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-lg">
+            <span className="p-1.5 bg-brand-500/10 text-brand-700 border border-brand-500/20 rounded-lg">
               <FileSpreadsheet className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-1.5 leading-snug">
+              <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-1.5 leading-snug">
                 Unified Statement Importer
-                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 tracking-wider">
+                <span className="text-xs font-extrabold uppercase px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-700 border border-brand-500/20 tracking-wider">
                   Instant AI Sync
                 </span>
               </h3>
-              <p className="text-[10.5px] text-slate-400 font-medium">
+              <p className="text-xs text-slate-600 font-medium">
                 Instantly parse debit/credit statements and train classification
                 weights in 1-click
               </p>
@@ -477,16 +477,16 @@ export default function ImportTransactions({
             <button
               type="button"
               onClick={loadDemoCSV}
-              className="px-3 py-1.5 bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+              className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 hover:text-slate-900 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-700" />
               <span>Load Sample Demo</span>
             </button>
           )}
           <button
             type="button"
             onClick={onCancel}
-            className="px-3 py-1.5 bg-slate-950 hover:bg-slate-850 border border-slate-800 text-slate-300 hover:text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 hover:text-slate-900 text-xs font-bold rounded-lg transition-colors cursor-pointer"
           >
             Back to Wallet
           </button>
@@ -494,11 +494,11 @@ export default function ImportTransactions({
       </div>
 
       {errorText && (
-        <div className="bg-rose-500/10 border border-rose-500/20 text-rose-350 px-4 py-3 rounded-xl text-xs font-sans font-bold flex items-center justify-between gap-3 animate-fade-in">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-sans font-bold flex items-center justify-between gap-3 animate-fade-in">
           <span>⚠ {errorText}</span>
           <button
             onClick={() => setErrorText("")}
-            className="text-slate-400 hover:text-white transition-colors cursor-pointer font-sans"
+            className="text-slate-600 hover:text-slate-900 transition-colors cursor-pointer font-sans"
           >
             Dismiss
           </button>
@@ -515,8 +515,8 @@ export default function ImportTransactions({
           onClick={triggerFileSelect}
           className={`relative border-2 border-dashed rounded-2xl p-10 text-center transition-all cursor-pointer flex flex-col items-center justify-center space-y-4 ${
             dragActive
-              ? "border-rose-500 bg-rose-500/5 shadow-inner shadow-rose-950/20"
-              : "border-slate-800 bg-slate-955 hover:border-slate-700 hover:bg-slate-850/50"
+              ? "border-brand-500 bg-brand-500/5 shadow-inner shadow-brand-950/20"
+              : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100/50"
           }`}
         >
           <input
@@ -527,17 +527,17 @@ export default function ImportTransactions({
             className="hidden"
           />
 
-          <div className="p-4 bg-slate-900 border border-slate-800 rounded-full text-slate-400">
-            <UploadCloud className="w-8 h-8 animate-pulse text-rose-400" />
+          <div className="p-4 bg-white border border-slate-200 rounded-full text-slate-600">
+            <UploadCloud className="w-8 h-8 animate-pulse text-brand-700" />
           </div>
 
           <div className="space-y-1">
-            <p className="text-sm font-bold text-white">
+            <p className="text-sm font-bold text-slate-900">
               Drag & drop your bank statement here
             </p>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            <p className="text-xs text-slate-600 max-w-sm mx-auto">
               Supports standard generic{" "}
-              <span className="font-mono text-slate-350 font-semibold">
+              <span className="font-mono text-slate-600 font-semibold">
                 .csv
               </span>{" "}
               statements exported from Chase, Wells Fargo, Revolut, Cash App or
@@ -545,12 +545,12 @@ export default function ImportTransactions({
             </p>
           </div>
 
-          <span className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md text-white">
+          <span className="px-4 py-2 bg-brand-700 hover:bg-brand-600 text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md text-white">
             Browse Files on Disk
           </span>
 
-          <div className="text-[10px] text-slate-500 pt-2 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Secure
+          <div className="text-xs text-slate-500 pt-2 flex items-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" /> Secure
             Sandbox: statement parsing occurs 100% locally in your secure client
             tab.
           </div>
@@ -561,23 +561,23 @@ export default function ImportTransactions({
           {/* File summary and Column Mappers */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* Column Mapper unit */}
-            <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl space-y-3.5 col-span-2">
-              <div className="flex items-center gap-1.5 border-b border-slate-850 pb-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#c4b085]" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3.5 col-span-2">
+              <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2">
+                <FileSpreadsheet className="w-4 h-4 text-brand-700" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
                   Column Mapping Settings
                 </h4>
               </div>
 
-              <p className="text-[10.5px] text-slate-400">
+              <p className="text-xs text-slate-600">
                 We auto-detected columns based on cell headers! Adjust mappings
                 if banking names are misaligned.
               </p>
 
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pt-1">
                 {/* Date select */}
-                <div className="space-y-1 text-[10.5px]">
-                  <label className="text-slate-400 block font-bold">
+                <div className="space-y-1 text-xs">
+                  <label className="text-slate-600 block font-bold">
                     Date Column
                   </label>
                   <select
@@ -585,7 +585,7 @@ export default function ImportTransactions({
                     onChange={(e) =>
                       handleMappingChange("dateCol", parseInt(e.target.value))
                     }
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-500 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-500 cursor-pointer"
                   >
                     <option value={-1}>-- Ignore column --</option>
                     {headers.map((h, i) => (
@@ -597,8 +597,8 @@ export default function ImportTransactions({
                 </div>
 
                 {/* Description select */}
-                <div className="space-y-1 text-[10.5px]">
-                  <label className="text-slate-400 block font-bold">
+                <div className="space-y-1 text-xs">
+                  <label className="text-slate-600 block font-bold">
                     Payee / Description
                   </label>
                   <select
@@ -606,7 +606,7 @@ export default function ImportTransactions({
                     onChange={(e) =>
                       handleMappingChange("descCol", parseInt(e.target.value))
                     }
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-500 cursor-pointer font-bold"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-500 cursor-pointer font-bold"
                   >
                     <option value={-1}>-- Select Column --</option>
                     {headers.map((h, i) => (
@@ -618,8 +618,8 @@ export default function ImportTransactions({
                 </div>
 
                 {/* Amount select */}
-                <div className="space-y-1 text-[10.5px]">
-                  <label className="text-slate-400 block font-bold">
+                <div className="space-y-1 text-xs">
+                  <label className="text-slate-600 block font-bold">
                     Amount Col ($)
                   </label>
                   <select
@@ -627,7 +627,7 @@ export default function ImportTransactions({
                     onChange={(e) =>
                       handleMappingChange("amountCol", parseInt(e.target.value))
                     }
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-500 cursor-pointer font-bold"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-500 cursor-pointer font-bold"
                   >
                     <option value={-1}>-- Select Column --</option>
                     {headers.map((h, i) => (
@@ -639,8 +639,8 @@ export default function ImportTransactions({
                 </div>
 
                 {/* Type select */}
-                <div className="space-y-1 text-[10.5px]">
-                  <label className="text-slate-400 block font-bold">
+                <div className="space-y-1 text-xs">
+                  <label className="text-slate-600 block font-bold">
                     Flow Type Col (Optional)
                   </label>
                   <select
@@ -648,7 +648,7 @@ export default function ImportTransactions({
                     onChange={(e) =>
                       handleMappingChange("typeCol", parseInt(e.target.value))
                     }
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-500 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-500 cursor-pointer"
                   >
                     <option value={-1}>-- Auto detect by sign --</option>
                     {headers.map((h, i) => (
@@ -660,8 +660,8 @@ export default function ImportTransactions({
                 </div>
 
                 {/* Budget Column */}
-                <div className="space-y-1 text-[10.5px]">
-                  <label className="text-slate-400 block font-bold">
+                <div className="space-y-1 text-xs">
+                  <label className="text-slate-600 block font-bold">
                     Budget Category Col
                   </label>
                   <select
@@ -669,7 +669,7 @@ export default function ImportTransactions({
                     onChange={(e) =>
                       handleMappingChange("budgetCol", parseInt(e.target.value))
                     }
-                    className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-500 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-500 cursor-pointer"
                   >
                     <option value={-1}>-- Use AI Smart Guesser --</option>
                     {headers.map((h, i) => (
@@ -687,7 +687,7 @@ export default function ImportTransactions({
                       setFileLoaded(false);
                       setParsedRows([]);
                     }}
-                    className="w-full py-1.5 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-[10px] uppercase tracking-wider rounded-lg border border-rose-500/20 transition-all cursor-pointer flex items-center justify-center gap-1"
+                    className="w-full py-1.5 px-3 bg-brand-500/10 hover:bg-brand-500/20 text-brand-700 font-bold text-xs uppercase tracking-wider rounded-lg border border-brand-500/20 transition-all cursor-pointer flex items-center justify-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Drop Statement</span>
@@ -697,40 +697,40 @@ export default function ImportTransactions({
             </div>
 
             {/* Metrics and Health Check unit */}
-            <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl flex flex-col justify-between space-y-4">
+            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex flex-col justify-between space-y-4">
               <div>
-                <div className="flex items-center gap-1.5 border-b border-slate-850 pb-2 mb-2.5">
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+                <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2 mb-2.5">
+                  <TrendingUp className="w-4 h-4 text-emerald-700" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
                     Import Summary Metrics
                   </h4>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Total Transactions:</span>
-                    <span className="font-bold text-white font-mono">
+                    <span className="text-slate-600">Total Transactions:</span>
+                    <span className="font-bold text-slate-900 font-mono">
                       {activeRows.length} logged
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Total Incoming (In):</span>
-                    <span className="font-bold text-emerald-400 font-mono">
+                    <span className="text-slate-600">Total Incoming (In):</span>
+                    <span className="font-bold text-emerald-700 font-mono">
                       +{formatCurrency(totalIncome)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">
+                    <span className="text-slate-600">
                       Total Outgoing (Out):
                     </span>
-                    <span className="font-bold text-rose-400 font-mono">
+                    <span className="font-bold text-red-700 font-mono">
                       -{formatCurrency(totalExpense)}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-slate-850 pt-2 font-bold">
-                    <span className="text-slate-300">Net Impact:</span>
+                  <div className="flex justify-between border-t border-slate-200 pt-2 font-bold">
+                    <span className="text-slate-700">Net Impact:</span>
                     <span
-                      className={`font-mono ${netImpact >= 0 ? "text-emerald-400" : "text-rose-405"}`}
+                      className={`font-mono ${netImpact >= 0 ? "text-emerald-700" : "text-red-700"}`}
                     >
                       {netImpact >= 0 ? "+" : ""}
                       {formatCurrency(netImpact)}
@@ -740,7 +740,7 @@ export default function ImportTransactions({
               </div>
 
               <div className="space-y-1">
-                <p className="text-[9.5px] text-slate-500 font-mono flex items-center gap-1">
+                <p className="text-xs text-slate-500 font-mono flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   Active statement: {fileName}
                 </p>
@@ -752,25 +752,25 @@ export default function ImportTransactions({
           {hasUnrecognizedBudgets && missingBudgetCandidateList.length > 0 && (
             <div
               id="missing-categories-glowing-glow"
-              className="p-3.5 bg-amber-950/20 border border-amber-900/40 rounded-xl space-y-1 text-xs text-amber-300 animate-pulse"
+              className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1 text-xs text-amber-700 animate-pulse"
             >
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4.5 h-4.5 text-amber-400 shrink-0" />
-                <p className="font-bold text-white">
+                <AlertTriangle className="w-4.5 h-4.5 text-amber-700 shrink-0" />
+                <p className="font-bold text-slate-900">
                   Missing Budget Category Vaults Detected
                 </p>
               </div>
-              <p className="text-[10.5px] text-slate-300">
+              <p className="text-xs text-slate-700">
                 We detected these categories in your file that do not exist in
                 your wallet yet:{" "}
-                <strong className="text-amber-400 font-mono">
+                <strong className="text-amber-700 font-mono">
                   {missingBudgetCandidateList.join(", ")}
                 </strong>
                 .
               </p>
-              <p className="text-[10px] text-slate-400 font-medium">
+              <p className="text-xs text-slate-600 font-medium">
                 On importing, we will{" "}
-                <strong className="text-white hover:underline cursor-pointer">
+                <strong className="text-slate-900 hover:underline cursor-pointer">
                   automatically provision
                 </strong>{" "}
                 these missing budgets for you with $0.00 base deposits!
@@ -779,8 +779,8 @@ export default function ImportTransactions({
           )}
 
           {/* Interactive grid container */}
-          <div className="bg-slate-950/40 border border-slate-850 rounded-xl overflow-hidden">
-            <div className="p-3 bg-slate-950 text-xs font-bold text-slate-350 border-b border-slate-850 flex items-center justify-between">
+          <div className="bg-slate-50/40 border border-slate-200 rounded-xl overflow-hidden">
+            <div className="p-3 bg-slate-50 text-xs font-bold text-slate-600 border-b border-slate-200 flex items-center justify-between">
               <span>Sanitize Raw Records before ledger insertion</span>
               <span className="text-slate-500 font-normal">
                 Check / uncheck the leftmost boxes to exclude specific logs
@@ -790,7 +790,7 @@ export default function ImportTransactions({
             <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-950/70 text-slate-400 border-b border-slate-850 uppercase text-[10px] font-bold tracking-wider">
+                  <tr className="bg-slate-50/70 text-slate-600 border-b border-slate-200 uppercase text-xs font-bold tracking-wider">
                     <th className="p-2.5 w-10 text-center">Import</th>
                     <th className="p-2.5 w-24">Date</th>
                     <th className="p-2.5">Payee (Editable)</th>
@@ -803,12 +803,12 @@ export default function ImportTransactions({
                   {parsedRows.map((row) => (
                     <tr
                       key={row.index}
-                      className={`transition-colors text-[11px] ${
+                      className={`transition-colors text-xs ${
                         row.isExcluded
-                          ? "bg-slate-950/20 opacity-40 italic text-slate-500Line"
+                          ? "bg-slate-50/20 opacity-40 italic text-slate-500"
                           : row.isCustomBudget
-                            ? "bg-indigo-950/5 hover:bg-indigo-950/10"
-                            : "hover:bg-slate-900/60"
+                            ? "bg-indigo-50 hover:bg-indigo-50"
+                            : "hover:bg-white/60"
                       }`}
                     >
                       {/* Checkbox */}
@@ -817,12 +817,12 @@ export default function ImportTransactions({
                           type="checkbox"
                           checked={!row.isExcluded}
                           onChange={() => toggleRowExcluded(row.index)}
-                          className="rounded text-rose-600 bg-slate-950 border-slate-800 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
+                          className="rounded text-brand-700 bg-slate-50 border-slate-200 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
                         />
                       </td>
 
                       {/* Date */}
-                      <td className="p-2 font-mono text-slate-400">
+                      <td className="p-2 font-mono text-slate-600">
                         {row.date.slice(0, 10)}
                       </td>
 
@@ -835,7 +835,7 @@ export default function ImportTransactions({
                           onChange={(e) =>
                             updateRowDescription(row.index, e.target.value)
                           }
-                          className="w-full bg-slate-900/50 border border-slate-800/80 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:border-rose-500/50 outline-none transition-all disabled:bg-transparent disabled:border-transparent font-medium"
+                          className="w-full bg-white/50 border border-slate-200/80 rounded px-2 py-1 text-xs text-slate-900 placeholder-slate-600 focus:border-brand-500/50 outline-none transition-all disabled:bg-transparent disabled:border-transparent font-medium"
                         />
                       </td>
 
@@ -850,10 +850,10 @@ export default function ImportTransactions({
                               row.type === "profit" ? "expense" : "profit",
                             )
                           }
-                          className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-wide uppercase transition-all flex items-center gap-1 cursor-pointer border ${
+                          className={`px-2 py-0.5 rounded text-xs font-bold tracking-wide uppercase transition-all flex items-center gap-1 cursor-pointer border ${
                             row.type === "profit"
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                              : "bg-rose-500/10 text-rose-450 border-rose-500/20"
+                              ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
+                              : "bg-red-50 text-red-700 border-red-200"
                           }`}
                         >
                           {row.type === "profit" ? "IN (Profit)" : "OUT (Cost)"}
@@ -869,10 +869,10 @@ export default function ImportTransactions({
                             onChange={(e) =>
                               updateRowBudget(row.index, e.target.value)
                             }
-                            className={`w-full px-2 py-1 bg-slate-900 border rounded text-[10.5px] outline-none focus:border-rose-500 cursor-pointer ${
+                            className={`w-full px-2 py-1 bg-white border rounded text-xs outline-none focus:border-brand-500 cursor-pointer ${
                               row.isCustomBudget
-                                ? "border-indigo-800 text-indigo-300 font-bold"
-                                : "border-slate-800 text-white"
+                                ? "border-indigo-200 text-indigo-700 font-bold"
+                                : "border-slate-200 text-slate-900"
                             }`}
                           >
                             {/* Existing options */}
@@ -880,7 +880,7 @@ export default function ImportTransactions({
                               <option
                                 key={b}
                                 value={b}
-                                className="bg-slate-950 text-white"
+                                className="bg-slate-50 text-slate-900"
                               >
                                 {b}
                               </option>
@@ -896,7 +896,7 @@ export default function ImportTransactions({
                               !existingBudgets.includes("General") && (
                                 <option
                                   value="General"
-                                  className="bg-slate-950 text-white"
+                                  className="bg-slate-50 text-slate-900"
                                 >
                                   General
                                 </option>
@@ -904,7 +904,7 @@ export default function ImportTransactions({
                           </select>
 
                           {row.isCustomBudget && !row.isExcluded && (
-                            <span className="text-[8.5px] text-indigo-400 font-semibold self-start tracking-wide uppercase flex items-center gap-0.5">
+                            <span className="text-xs text-indigo-700 font-semibold self-start tracking-wide uppercase flex items-center gap-0.5">
                               <Sparkles className="w-2.5 h-2.5 shrink-0" /> Will
                               Auto-create budget!
                             </span>
@@ -916,7 +916,7 @@ export default function ImportTransactions({
                       <td className="p-2 text-right">
                         <div className="flex items-center justify-end gap-1 font-mono">
                           <span
-                            className={`${row.type === "profit" ? "text-emerald-400" : "text-rose-400"} font-bold`}
+                            className={`${row.type === "profit" ? "text-emerald-700" : "text-red-700"} font-bold`}
                           >
                             {row.type === "profit" ? "+" : "-"}
                           </span>
@@ -927,7 +927,7 @@ export default function ImportTransactions({
                             onChange={(e) =>
                               updateRowAmount(row.index, e.target.value)
                             }
-                            className="bg-slate-900/50 border border-slate-800/80 rounded w-16 px-1.5 py-0.5 text-xs text-white text-right font-mono focus:border-rose-500/50 outline-none transition-all disabled:bg-transparent disabled:border-transparent font-semibold"
+                            className="bg-white/50 border border-slate-200/80 rounded w-16 px-1.5 py-0.5 text-xs text-slate-900 text-right font-mono focus:border-brand-500/50 outline-none transition-all disabled:bg-transparent disabled:border-transparent font-semibold"
                           />
                         </div>
                       </td>
@@ -939,9 +939,9 @@ export default function ImportTransactions({
           </div>
 
           {/* Action Trigger Row */}
-          <div className="flex items-center justify-between border-t border-slate-800 pt-4">
-            <span className="text-slate-400 text-xs flex items-center gap-1 leading-snug">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+            <span className="text-slate-600 text-xs flex items-center gap-1 leading-snug">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700" />
               <span>
                 Ready to submit{" "}
                 <strong>{activeRows.length} transactions</strong> to your
@@ -956,7 +956,7 @@ export default function ImportTransactions({
                   setFileLoaded(false);
                   setParsedRows([]);
                 }}
-                className="px-4 py-2 border border-slate-800 hover:bg-slate-800 text-slate-350 hover:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-slate-900 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Clear File
               </button>
@@ -964,7 +964,7 @@ export default function ImportTransactions({
               <button
                 type="button"
                 onClick={handleCommitImport}
-                className="px-6 py-2.5 bg-rose-700 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md shadow-rose-700/20 cursor-pointer flex items-center gap-1.5"
+                className="px-6 py-2.5 bg-brand-700 hover:bg-brand-600 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md shadow-brand-700/20 cursor-pointer flex items-center gap-1.5"
               >
                 <span>Commit Import</span>
                 <ArrowRight className="w-3.5 h-3.5" />

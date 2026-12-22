@@ -405,29 +405,29 @@ export default function SmartProjections({
   return (
     <div
       id="smart-projections-desk"
-      className="space-y-6 max-w-7xl mx-auto font-sans text-slate-200"
+      className="space-y-6 max-w-7xl mx-auto font-sans text-slate-800"
     >
       {/* Top Banner introducing statistics */}
-      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 relative overflow-hidden shadow-lg">
+      <div className="bg-white border border-slate-200 text-slate-900 rounded-2xl p-6 relative overflow-hidden shadow-lg">
         <div className="absolute right-0 top-0 opacity-10 pointer-events-none translate-x-6 -translate-y-4">
-          <Sparkles className="w-56 h-56 text-rose-500" />
+          <Sparkles className="w-56 h-56 text-brand-700" />
         </div>
 
         <div className="max-w-3xl space-y-2 z-10 relative">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded bg-[#756345]/25 border border-[#c4b085]/30 text-[#c4b085] font-black text-[10px] uppercase tracking-wider flex items-center gap-1">
+            <span className="px-2.5 py-1 rounded bg-brand-50 border border-brand-200 text-brand-700 font-black text-xs uppercase tracking-wider flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" /> Experimental forecast
             </span>
             {!metrics.hasEnoughData && (
-              <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/20 text-amber-400 font-bold text-[9px] uppercase tracking-wide">
+              <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/20 text-amber-700 font-bold text-xs uppercase tracking-wide">
                 Limited history
               </span>
             )}
           </div>
-          <h2 className="text-xl md:text-2xl font-black tracking-tight text-white leading-tight">
+          <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 leading-tight">
             My 90-Day Money Forecast
           </h2>
-          <p className="text-sm text-slate-300 font-medium leading-relaxed">
+          <p className="text-sm text-slate-700 font-medium leading-relaxed">
             A smart tool that looks at how you usually spend and get paid to
             guess how much money you might have over the next 90 days, so you
             can avoid running out of cash.
@@ -438,78 +438,78 @@ export default function SmartProjections({
       {/* Grid containing metrics card panels */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Metric 1 */}
-        <div className="p-5 bg-white border border-[#eff4ff] rounded-xl shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[10px] font-bold uppercase tracking-wider">
+        <div className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-slate-600">
+            <span className="text-xs font-bold uppercase tracking-wider">
               Current Balance
             </span>
-            <Wallet className="w-4 h-4 text-slate-400" />
+            <Wallet className="w-4 h-4 text-slate-600" />
           </div>
-          <h3 className="text-xl font-bold font-mono text-white">
+          <h3 className="text-xl font-bold font-mono text-slate-900">
             {formatCurrency(totalLiquidity)}
           </h3>
-          <p className="text-[10.5px] text-slate-400 font-medium font-sans">
+          <p className="text-xs text-slate-600 font-medium font-sans">
             Combined balance across active accounts
           </p>
         </div>
 
         {/* Metric 2 */}
-        <div className="p-5 bg-white border border-[#eff4ff] rounded-xl shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[10px] font-bold uppercase tracking-wider">
+        <div className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-slate-600">
+            <span className="text-xs font-bold uppercase tracking-wider">
               Future Guess
             </span>
             <span
-              className={`p-1 rounded text-[9px] font-black uppercase ${projectionStatus.growth ? "bg-emerald-950/40 text-emerald-400" : "bg-rose-950/40 text-rose-400"}`}
+              className={`p-1 rounded text-xs font-black uppercase ${projectionStatus.growth ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}
             >
               {projectionStatus.percentageStr}
             </span>
           </div>
-          <h3 className="text-xl font-bold font-mono text-white">
+          <h3 className="text-xl font-bold font-mono text-slate-900">
             {formatCurrency(forecast[forecast.length - 1]?.balance || 0)}
           </h3>
-          <p className="text-[10.5px] text-slate-400 font-medium font-sans">
+          <p className="text-xs text-slate-600 font-medium font-sans">
             Guessed net worth end of {forecastHorizon}d
           </p>
         </div>
 
         {/* Metric 3 */}
-        <div className="p-5 bg-white border border-[#eff4ff] rounded-xl shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
+        <div className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-slate-600">
+            <span className="text-xs font-bold uppercase tracking-wider font-sans">
               Monthly Speed
             </span>
             {metrics.monthlySlope >= 0 ? (
-              <TrendingUp className="w-4 h-4 text-emerald-500" />
+              <TrendingUp className="w-4 h-4 text-emerald-700" />
             ) : (
-              <TrendingDown className="w-4 h-4 text-rose-500" />
+              <TrendingDown className="w-4 h-4 text-brand-700" />
             )}
           </div>
           <h3
-            className={`text-xl font-bold font-mono ${metrics.monthlySlope >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+            className={`text-xl font-bold font-mono ${metrics.monthlySlope >= 0 ? "text-emerald-700" : "text-red-700"}`}
           >
             {metrics.monthlySlope >= 0 ? "+" : ""}
             {formatCurrency(metrics.monthlySlope)}
           </h3>
-          <p className="text-[10.5px] text-slate-400 font-medium font-sans">
+          <p className="text-xs text-slate-600 font-medium font-sans">
             Guessed monthly speed of savings
           </p>
         </div>
 
         {/* Metric 4 */}
-        <div className="p-5 bg-white border border-[#eff4ff] rounded-xl shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
+        <div className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs space-y-1">
+          <div className="flex items-center justify-between text-slate-600">
+            <span className="text-xs font-bold uppercase tracking-wider font-sans">
               Historical variability
             </span>
-            <ShieldCheck className="w-4 h-4 text-indigo-500" />
+            <ShieldCheck className="w-4 h-4 text-indigo-700" />
           </div>
-          <h3 className="text-xl font-bold text-white font-mono">
+          <h3 className="text-xl font-bold text-slate-900 font-mono">
             {projectionStatus.volatilityState === "Elevated Volatility"
               ? "Moderate Fluctuation"
               : "Low observed variability"}
           </h3>
-          <p className="text-[10.5px] text-slate-400 font-medium font-sans">
+          <p className="text-xs text-slate-600 font-medium font-sans">
             Model residual: {formatCurrency(metrics.standardError)}
           </p>
         </div>
@@ -518,22 +518,22 @@ export default function SmartProjections({
       {/* Main Core Section: Interactive Controls Left & Chart Display Right */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
         {/* Interactive parameter control sidebar */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-5">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-5">
           <div className="space-y-4">
-            <div className="flex items-center gap-2 border-b border-slate-750 pb-3">
-              <Sliders className="w-4.5 h-4.5 text-[#c4b085]" />
-              <h4 className="font-bold text-xs text-white uppercase tracking-widest font-sans">
+            <div className="flex items-center gap-2 border-b border-slate-300 pb-3">
+              <Sliders className="w-4.5 h-4.5 text-brand-700" />
+              <h4 className="font-bold text-xs text-slate-900 uppercase tracking-widest font-sans">
                 Change Settings
               </h4>
             </div>
 
             {/* Slider 1: Horizon */}
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-[10.5px]">
-                <label className="font-bold text-slate-400 uppercase tracking-wider font-sans">
+              <div className="flex justify-between items-center text-xs">
+                <label className="font-bold text-slate-600 uppercase tracking-wider font-sans">
                   How Far Ahead
                 </label>
-                <span className="font-bold font-mono bg-slate-950 px-2 py-0.5 rounded text-white">
+                <span className="font-bold font-mono bg-slate-50 px-2 py-0.5 rounded text-slate-900">
                   {forecastHorizon} Days
                 </span>
               </div>
@@ -544,9 +544,9 @@ export default function SmartProjections({
                 step={30}
                 value={forecastHorizon}
                 onChange={(e) => setForecastHorizon(Number(e.target.value))}
-                className="w-full accent-rose-700 cursor-pointer h-1.5 bg-slate-950 rounded-lg appearance-none"
+                className="w-full accent-brand-700 cursor-pointer h-1.5 bg-slate-50 rounded-lg appearance-none"
               />
-              <div className="flex justify-between text-[8.5px] text-slate-450 font-bold font-mono">
+              <div className="flex justify-between text-xs text-slate-600 font-bold font-mono">
                 <span>30D</span>
                 <span>60D</span>
                 <span>90D</span>
@@ -556,11 +556,11 @@ export default function SmartProjections({
 
             {/* Slider 2: Confidence Interval */}
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-[10.5px]">
-                <label className="font-bold text-slate-400 uppercase tracking-wider font-sans">
+              <div className="flex justify-between items-center text-xs">
+                <label className="font-bold text-slate-600 uppercase tracking-wider font-sans">
                   Scenario band
                 </label>
-                <span className="font-bold font-mono bg-slate-950 px-2 py-0.5 rounded text-white">
+                <span className="font-bold font-mono bg-slate-50 px-2 py-0.5 rounded text-slate-900">
                   {(confidenceLevel * 100).toFixed(0)}%
                 </span>
               </div>
@@ -570,34 +570,34 @@ export default function SmartProjections({
                     key={val}
                     type="button"
                     onClick={() => setConfidenceLevel(val)}
-                    className={`py-1.5 text-[10px] font-bold rounded cursor-pointer transition-all border font-sans ${
+                    className={`py-1.5 text-xs font-bold rounded cursor-pointer transition-all border font-sans ${
                       confidenceLevel === val
-                        ? "bg-rose-700 border-rose-700 text-white"
-                        : "bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800/50"
+                        ? "bg-brand-700 border-brand-700 text-white"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100/50"
                     }`}
                   >
                     {val * 100}%
                   </button>
                 ))}
               </div>
-              <p className="text-[9px] text-slate-400 italic font-sans">
+              <p className="text-xs text-slate-600 italic font-sans">
                 Controls how safe/sure you want to be about the guess
               </p>
             </div>
 
             {/* Slider 3: Stress Testing Simulation */}
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-[10.5px]">
-                <label className="font-bold text-slate-400 uppercase tracking-wider font-sans">
+              <div className="flex justify-between items-center text-xs">
+                <label className="font-bold text-slate-600 uppercase tracking-wider font-sans">
                   Add Mock Extra Money
                 </label>
                 <span
                   className={`font-bold font-mono px-2 py-0.5 rounded ${
                     simulationStress > 0
-                      ? "bg-emerald-950/40 text-emerald-400"
+                      ? "bg-emerald-50 text-emerald-700"
                       : simulationStress < 0
-                        ? "bg-rose-950/40 text-rose-450"
-                        : "bg-slate-950 text-white"
+                        ? "bg-brand-50 text-brand-700"
+                        : "bg-slate-50 text-slate-900"
                   }`}
                 >
                   {simulationStress > 0 ? "+" : ""}
@@ -611,9 +611,9 @@ export default function SmartProjections({
                 step={250}
                 value={simulationStress}
                 onChange={(e) => setSimulationStress(Number(e.target.value))}
-                className="w-full accent-[#c4b085] cursor-pointer h-1.5 bg-slate-950 rounded-lg appearance-none"
+                className="w-full accent-brand-700 cursor-pointer h-1.5 bg-slate-50 rounded-lg appearance-none"
               />
-              <div className="flex justify-between text-[8px] text-slate-450 font-bold font-mono">
+              <div className="flex justify-between text-xs text-slate-600 font-bold font-mono">
                 <span>-$3K/mo</span>
                 <span>Neutral</span>
                 <span>+$3K/mo</span>
@@ -622,12 +622,12 @@ export default function SmartProjections({
 
             {/* Checkbox: Include Due Bills */}
             {dueBills.length > 0 && (
-              <div className="flex items-center justify-between p-3 bg-slate-950 rounded-lg border border-slate-850 text-[10.5px]">
+              <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs">
                 <div>
-                  <p className="font-bold text-white font-sans">
+                  <p className="font-bold text-slate-900 font-sans">
                     Include unpaid bills
                   </p>
-                  <p className="text-[9px] text-slate-400 font-sans">
+                  <p className="text-xs text-slate-600 font-sans">
                     {(() => {
                       const expCount = dueBills.filter(
                         (b) => b.type === "expense",
@@ -653,20 +653,20 @@ export default function SmartProjections({
                   type="checkbox"
                   checked={includeBills}
                   onChange={(e) => setIncludeBills(e.target.checked)}
-                  className="rounded text-rose-700 focus:ring-rose-500 w-4 h-4 cursor-pointer"
+                  className="rounded text-brand-700 focus:ring-brand-500 w-4 h-4 cursor-pointer"
                 />
               </div>
             )}
           </div>
 
           {/* Quick Informational Notice inside settings shelf */}
-          <div className="bg-slate-950 border border-slate-850 p-3.5 rounded-xl text-[10px] text-slate-400 font-sans leading-relaxed flex gap-2.5 items-start">
-            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+          <div className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl text-xs text-slate-600 font-sans leading-relaxed flex gap-2.5 items-start">
+            <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
             <div className="space-y-1 font-sans">
-              <p className="font-bold text-white leading-tight font-sans">
+              <p className="font-bold text-slate-900 leading-tight font-sans">
                 How are these guessed?
               </p>
-              <p className="font-sans text-[9.5px]">
+              <p className="font-sans text-xs">
                 The colored path shows the best-case and worst-case scenarios
                 for your cash based on past spending ups and downs. The further
                 out we forecast, the wider the path gets because the future is
@@ -677,30 +677,30 @@ export default function SmartProjections({
         </div>
 
         {/* Dynamic Interactive SVG Chart Section */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm lg:col-span-3 flex flex-col justify-between relative overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-150 pb-3 mb-2">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm lg:col-span-3 flex flex-col justify-between relative overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-2">
             <div>
-              <h4 className="font-bold text-xs text-white uppercase tracking-widest flex items-center gap-1.5 font-sans">
-                <Clock className="w-3.5 h-3.5 text-[#c4b085]" /> Our Guessing
+              <h4 className="font-bold text-xs text-slate-900 uppercase tracking-widest flex items-center gap-1.5 font-sans">
+                <Clock className="w-3.5 h-3.5 text-brand-700" /> Our Guessing
                 Map
               </h4>
-              <p className="text-[10px] text-slate-400 font-sans">
+              <p className="text-xs text-slate-600 font-sans">
                 Move your cursor over the dots/lines to see predicted balances
               </p>
             </div>
 
             {/* Legends */}
-            <div className="flex items-center gap-4 text-[9px] font-bold text-slate-500 uppercase tracking-wider font-sans">
+            <div className="flex items-center gap-4 text-xs font-bold text-slate-500 uppercase tracking-wider font-sans">
               <div className="flex items-center gap-1.5 font-sans">
                 <span className="w-3 h-0.5 bg-slate-300 rounded-full inline-block" />
                 <span>Actual Past</span>
               </div>
               <div className="flex items-center gap-1.5 font-sans">
-                <span className="w-3.5 h-0.5 border-t-2 border-dashed border-rose-400 inline-block" />
+                <span className="w-3.5 h-0.5 border-t-2 border-dashed border-red-500 inline-block" />
                 <span>Future Guess</span>
               </div>
               <div className="flex items-center gap-1.5 font-sans">
-                <span className="w-3.5 h-2.5 bg-rose-500/20 rounded inline-block" />
+                <span className="w-3.5 h-2.5 bg-red-100 rounded inline-block" />
                 <span>Worst to Best Case</span>
               </div>
             </div>
@@ -733,7 +733,7 @@ export default function SmartProjections({
                       x={paddingLeft - 10}
                       y={y + 3}
                       textAnchor="end"
-                      className="fill-slate-400 text-[8.5px] font-semibold font-mono"
+                      className="fill-slate-600 text-[8.5px] font-semibold font-mono"
                     >
                       {valueLabel >= 1000
                         ? `$${(valueLabel / 1000).toFixed(1)}k`
@@ -778,7 +778,7 @@ export default function SmartProjections({
               {historicalDPath && (
                 <path
                   d={historicalDPath}
-                  stroke="var(--slate-705)"
+                  stroke="var(--color-slate-900)"
                   strokeWidth={2.5}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -836,7 +836,9 @@ export default function SmartProjections({
                       cx={pt.x}
                       cy={pt.y}
                       r={isHovered ? 6 : 1.5}
-                      fill={pt.isProjected ? "#dc2626" : "var(--slate-705)"}
+                      fill={
+                        pt.isProjected ? "#dc2626" : "var(--color-slate-900)"
+                      }
                       className="cursor-pointer transition-all duration-100"
                       onMouseEnter={(e) => {
                         setActiveTooltip({
@@ -885,14 +887,14 @@ export default function SmartProjections({
             {/* Float Tooltip Drawer */}
             {activeTooltip && (
               <div
-                className="absolute z-40 bg-[#22261f] text-white rounded-lg p-3 text-[10.5px] border border-slate-700 shadow-xl pointer-events-none space-y-1 w-44 font-sans"
+                className="absolute z-40 bg-white text-slate-900 rounded-lg p-3 text-xs border border-slate-300 shadow-xl pointer-events-none space-y-1 w-44 font-sans"
                 style={{
                   left: `${(activeTooltip.x / width) * 100}%`,
                   top: `${Math.min(height - 110, Math.max(10, activeTooltip.y - 100))}`,
                   transform: "translateX(-50%)",
                 }}
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-1 text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-1 text-xs text-slate-600 font-bold uppercase tracking-wider">
                   <span>
                     {activeTooltip.isProjected
                       ? "D forecast"
@@ -902,22 +904,22 @@ export default function SmartProjections({
                 </div>
                 <div className="space-y-0.5">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Net Worth:</span>
-                    <strong className="font-mono text-white">
+                    <span className="text-slate-600">Net Worth:</span>
+                    <strong className="font-mono text-slate-900">
                       {formatCurrency(activeTooltip.value)}
                     </strong>
                   </div>
                   {activeTooltip.isProjected && (
                     <>
                       <div className="flex justify-between">
-                        <span className="text-slate-400">Upper cap:</span>
-                        <strong className="font-mono text-emerald-400">
+                        <span className="text-slate-600">Upper cap:</span>
+                        <strong className="font-mono text-emerald-700">
                           {formatCurrency(activeTooltip.upper)}
                         </strong>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-400">Lower floor:</span>
-                        <strong className="font-mono text-rose-400">
+                        <span className="text-slate-600">Lower floor:</span>
+                        <strong className="font-mono text-brand-700">
                           {formatCurrency(activeTooltip.lower)}
                         </strong>
                       </div>
@@ -929,9 +931,9 @@ export default function SmartProjections({
           </div>
 
           {/* Descriptive Verdict bar below the chart */}
-          <div className="mt-3 p-4 bg-slate-50 border border-slate-100 rounded-xl flex items-start gap-3.5 text-xs">
+          <div className="mt-3 p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3.5 text-xs">
             <div
-              className={`p-2 rounded-lg ${projectionStatus.growth ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"}`}
+              className={`p-2 rounded-lg ${projectionStatus.growth ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
             >
               {projectionStatus.growth ? (
                 <TrendingUp className="w-4.5 h-4.5" />
@@ -940,12 +942,12 @@ export default function SmartProjections({
               )}
             </div>
             <div className="space-y-1">
-              <p className="font-bold text-white">
+              <p className="font-bold text-slate-900">
                 {projectionStatus.growth
                   ? "Optimal Structural Trajectory"
                   : "Decline Threshold Warning"}
               </p>
-              <p className="text-slate-400 font-sans leading-relaxed text-[11px]">
+              <p className="text-slate-600 font-sans leading-relaxed text-xs">
                 {projectionStatus.verdict}{" "}
                 {metrics.dueBillsDeducted > 0 &&
                   `Upcoming due liabilities of ${formatCurrency(metrics.dueBillsDeducted)} have been subtracted.`}{" "}

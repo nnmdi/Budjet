@@ -61,3 +61,7 @@ The [relational design](docs/RELATIONAL_DESIGN.md) describes the schema, and the
 Site: `https://nnmdi.github.io/Budjet/`. Leave VITE_API_BASE_URL empty for local profiles, or configure a real HTTPS account API and its credentialed CORS/cookie settings as described in the deployment guide. No secrets belong in VITE variables.
 
 Forecasts are experimental, not validated predictions. JSON export is a complete ledger backup; CSV is a transaction interchange format. There is no Plaid or separate FastAPI implementation in this repository. The [original review](docs/CASH_DIET_REVIEW.md) documents the baseline issues; the update guide describes what has changed and what remains.
+
+### Phase 6 — Light-first interface
+
+See [Phase 6 interface redesign and Mac acceptance checks](docs/PHASE_6_UI.md).

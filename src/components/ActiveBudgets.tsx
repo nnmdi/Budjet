@@ -1,4 +1,4 @@
-import { ArrowUpRight, TrendingUp, Compass, Landmark, AlertCircle, Sparkles, Plus } from "lucide-react";
+import { ArrowUpRight, Wallet, Plus } from "lucide-react";
 import { Budget, Transaction } from "../types";
 import { formatCurrency, generateSparklinePoints } from "../utils";
 
@@ -7,168 +7,195 @@ interface ActiveBudgetsProps {
   transactions: Transaction[];
   onManageBudget: (name: string) => void;
   onCreateBudget?: () => void;
-  onShowToast?: (msg: string, type?: "success" | "info" | "warning") => void;
+  onViewAll?: () => void;
 }
 
-export default function ActiveBudgets({ budgets, transactions, onManageBudget, onCreateBudget, onShowToast }: ActiveBudgetsProps) {
+export default function ActiveBudgets({
+  budgets,
+  transactions,
+  onManageBudget,
+  onCreateBudget,
+  onViewAll,
+}: ActiveBudgetsProps) {
   const budgetList = Object.values(budgets);
-
   return (
-    <div id="active-budgets-section" className="mb-8">
-      <div className="flex items-center justify-between mb-4">
-        <h3 id="active-budgets-heading" className="text-base font-bold text-white tracking-tight">Active Budgets</h3>
-        <div className="flex items-center gap-3">
+    <section
+      id="active-budgets-section"
+      aria-labelledby="active-budgets-heading"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h3
+          id="active-budgets-heading"
+          className="text-lg font-bold tracking-tight"
+        >
+          Active Budgets{" "}
+          <span className="ml-1 text-sm font-medium text-slate-600">
+            ({budgetList.length})
+          </span>
+        </h3>
+        <div className="flex flex-wrap items-center gap-3">
+          {onViewAll && budgetList.length > 0 && (
+            <button
+              onClick={onViewAll}
+              className="text-sm font-semibold text-brand-700 hover:underline"
+            >
+              View All
+            </button>
+          )}
           {onCreateBudget && (
             <button
               onClick={onCreateBudget}
-              className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer flex items-center gap-1 shadow-sm shadow-rose-700/20"
+              className="px-3.5 py-2 bg-brand-700 hover:bg-brand-650 text-white text-sm font-semibold rounded-lg flex items-center gap-1.5"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Budget</span>
+              <Plus size={16} aria-hidden="true" /> Create Budget
             </button>
           )}
-          <button 
-            onClick={() => {
-              if (onShowToast) {
-                onShowToast("Showing your budget categories and spending limits!", "info");
-              }
-            }} 
-            className="text-xs font-bold text-rose-400 hover:text-rose-300 hover:underline cursor-pointer"
-          >
-            View All
-          </button>
         </div>
       </div>
-
-      <div id="active-budgets-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div
+        id="active-budgets-grid"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      >
         {budgetList.map((bg) => {
-          // Dynamic status tracker
-          const isSavings = bg.name.toLowerCase().includes("savings");
-          const isEmergency = bg.name.toLowerCase().includes("emergency") || bg.name.toLowerCase().includes("guard") || bg.name.toLowerCase().includes("buffer");
-          
-          let icon = <Landmark className="w-5 h-5 text-rose-400" />;
-          let subText = "General Category";
-          let statusText = "On Track";
-          let statusColor = "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
-
-          if (isSavings) {
-            icon = <Landmark className="w-5 h-5 text-rose-400" />;
-            subText = "Future Savings Pool";
-            statusText = "Growing";
-            statusColor = "bg-sky-500/10 text-sky-400 border-sky-500/20";
-          } else if (isEmergency) {
-            icon = <Sparkles className="w-5 h-5 text-rose-400" />;
-            subText = "Safety Fund";
-            statusText = "Safe & Secure";
-            statusColor = "bg-teal-500/10 text-teal-400 border-teal-500/20";
-          } else {
-            icon = <Compass className="w-5 h-5 text-rose-400" />;
-            subText = "Spending Envelope";
-            statusText = bg.balance > 500 ? "Fully Prepared" : "Active Pool";
-            statusColor = bg.balance > 500 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border-amber-500/20";
-          }
-
-          // Count allocated total from transactions inside this budget
-          const allocatedSum = bg.balance;
-
+          const posted = transactions.filter(
+            (t) => t.budget === bg.name && t.status === "posted",
+          );
+          const goal =
+            bg.targetBalance && bg.targetBalance > 0
+              ? bg.targetBalance
+              : undefined;
+          const progress = goal
+            ? Math.round(Math.min(100, Math.max(0, (bg.balance / goal) * 100)))
+            : 0;
+          const status =
+            bg.balance < 0
+              ? "Negative balance"
+              : goal && bg.balance >= goal
+                ? "Goal reached"
+                : bg.balance === 0
+                  ? "No funds"
+                  : "Available";
+          const statusColor =
+            bg.balance < 0
+              ? "bg-red-50 text-red-700"
+              : bg.balance === 0
+                ? "bg-slate-100 text-slate-600"
+                : "bg-brand-50 text-brand-700";
           return (
-            <div 
-              key={bg.name}
+            <article
+              key={bg.id || bg.name}
               id={`budget-card-${bg.name.replace(/\s+/g, "-")}`}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 hover:shadow-xl transition-all relative flex flex-col justify-between"
+              className="budget-card bg-white border border-slate-200 rounded-2xl flex flex-col justify-between gap-4"
             >
-              <div>
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h4 className="font-bold text-white text-base">{bg.name}</h4>
-                    <p className="text-xs text-slate-400 font-sans">{subText}</p>
-                  </div>
-                  <div className="p-2 rounded-xl bg-slate-800 border border-slate-700/50">
-                    {icon}
-                  </div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-slate-900 text-base break-words">
+                    {bg.name}
+                  </h4>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Available balance
+                  </p>
+                  <p
+                    className={`text-2xl font-bold font-mono tracking-tight mt-1 break-words ${bg.balance < 0 ? "text-red-700" : "text-slate-900"}`}
+                  >
+                    {formatCurrency(bg.balance)}
+                  </p>
                 </div>
-
-                <div className="flex items-baseline justify-between mt-4">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-sans">Money In Box</span>
-                  <span className="text-lg font-bold text-white tracking-tight font-mono">
-                    {formatCurrency(allocatedSum)}
-                  </span>
+                <div className="metric-icon bg-brand-50 text-brand-700">
+                  <Wallet size={19} aria-hidden="true" />
                 </div>
               </div>
-
-              {/* Sparkline Visualisation area matching screenshots */}
-              <div className="my-3 h-14 w-full relative">
-                <svg className="w-full h-full" viewBox="0 0 200 50" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id={`grad-${bg.name}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#be123c" stopOpacity="0.30" />
-                      <stop offset="100%" stopColor="#be123c" stopOpacity="0.01" />
-                    </linearGradient>
-                  </defs>
-                  
-                  {/* Fill slope */}
-                  <path
-                    d={`${generateSparklinePoints(transactions, bg.name, 200, 50)} L 200 50 L 0 50 Z`}
-                    fill={`url(#grad-${bg.name})`}
-                  />
-                  
-                  {/* Sparkline curve stroke */}
-                  <path
-                    d={generateSparklinePoints(transactions, bg.name, 200, 50)}
-                    fill="none"
-                    stroke="#be123c"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-
-              {bg.targetBalance !== undefined && bg.targetBalance > 0 && (
-                <div className="mb-4 space-y-1 font-sans">
-                  <div className="flex items-center justify-between text-[10px] text-slate-450 font-bold tracking-wide">
-                    <span>Goal: {formatCurrency(bg.targetBalance)}</span>
-                    <span className="text-rose-400">{Math.round(Math.min(100, Math.max(0, (allocatedSum / bg.targetBalance) * 100)))}%</span>
+              {posted.length >= 2 ? (
+                <div>
+                  <svg
+                    role="img"
+                    aria-label={`Posted transaction trend for ${bg.name}`}
+                    className="w-full h-12"
+                    viewBox="0 0 200 50"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      d={generateSparklinePoints(posted, bg.name, 200, 50)}
+                      fill="none"
+                      stroke="#247147"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <p className="text-xs text-slate-500">
+                    Posted transaction trend
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 py-2">
+                  {posted.length === 0
+                    ? "No posted transactions yet"
+                    : "1 posted transaction"}
+                </p>
+              )}
+              {goal && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap justify-between gap-1 text-xs text-slate-600">
+                    <span>Goal: {formatCurrency(goal)}</span>
+                    <span className="text-brand-700 font-semibold">
+                      {progress}%
+                    </span>
                   </div>
-                  <div className="relative w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-850">
-                    <div 
-                      className="h-full bg-gradient-to-r from-rose-700 to-rose-450 rounded-full transition-all duration-500"
-                      style={{ width: `${Math.round(Math.min(100, Math.max(0, (allocatedSum / bg.targetBalance) * 100)))}%` }}
+                  <div
+                    role="progressbar"
+                    aria-label={`${bg.name} goal progress`}
+                    aria-valuenow={progress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-1.5 bg-slate-100 rounded-full overflow-hidden"
+                  >
+                    <div
+                      className="h-full bg-brand-600 rounded-full"
+                      style={{ width: `${progress}%` }}
                     />
                   </div>
                 </div>
               )}
-
-              <div className="flex items-center justify-between border-t border-slate-800 pt-3 mt-1 font-sans">
-                <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${statusColor}`}>
-                  {statusText}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                <span
+                  className={`px-2 py-1 rounded-md text-xs font-semibold ${statusColor}`}
+                >
+                  {status}
                 </span>
                 <button
                   onClick={() => onManageBudget(bg.name)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
                 >
-                  <span>Manage</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Manage <ArrowUpRight size={15} aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </article>
           );
         })}
-
         {budgetList.length === 0 && (
-          <div className="col-span-full border-2 border-dashed border-slate-800 rounded-2xl p-8 text-center text-slate-400 bg-slate-900/40 flex flex-col items-center justify-center gap-3">
-            <p>No active budgets created yet.</p>
+          <div className="col-span-full border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center text-slate-600 flex flex-col items-center justify-center gap-3">
+            <div className="metric-icon bg-brand-50 text-brand-700">
+              <Wallet size={20} aria-hidden="true" />
+            </div>
+            <p className="font-semibold text-slate-900">
+              No active budgets created yet.
+            </p>
+            <p className="text-sm">
+              Create a budget to track its balance, transactions and savings
+              goal.
+            </p>
             {onCreateBudget && (
               <button
                 onClick={onCreateBudget}
-                className="mt-1 py-2 px-4 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-md shadow-rose-700/25 flex items-center gap-1.5"
+                className="mt-1 py-2.5 px-4 bg-brand-700 hover:bg-brand-650 text-white text-sm font-semibold rounded-lg flex items-center gap-1.5"
               >
-                <Plus className="w-4 h-4" />
-                <span>Create New Budget Now</span>
+                <Plus size={16} aria-hidden="true" /> Create New Budget Now
               </button>
             )}
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -98,24 +98,23 @@ export default function Sidebar({
     { id: "transactions", label: "Transactions", icon: History },
     { id: "projections", label: "Money Forecast", icon: TrendingUp },
     { id: "calculator", label: "Calculator", icon: Calculator },
+    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   return (
     <>
       <div
         id="mobile-nav-bar"
-        className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-slate-800 bg-slate-950/95 px-4 py-3 backdrop-blur-md"
+        className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur-md"
       >
-        <span className="font-bold text-white">
-          🍱 Cash Diet <span className="text-[10px] text-rose-400">BETA</span>
-        </span>
+        <span className="font-bold text-slate-900">Cash Diet</span>
         <button
           ref={menuButton}
           aria-label="Open navigation"
           aria-expanded={mobileOpen}
           aria-controls="app-sidebar"
           onClick={() => setMobileOpen(true)}
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl border border-slate-800 text-rose-400"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl border border-slate-200 text-brand-700"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -131,54 +130,49 @@ export default function Sidebar({
       <aside
         ref={drawer}
         id="app-sidebar"
-        className={`${mobileOpen ? "flex" : "hidden"} lg:flex w-72 lg:w-64 max-w-[85vw] bg-slate-950 border-r border-slate-800 flex-col justify-between gap-8 h-dvh overflow-y-auto overscroll-contain fixed top-0 left-0 z-50 lg:z-30 font-sans p-5 lg:p-6 text-slate-255 backdrop-blur-md`}
+        className={`${mobileOpen ? "flex" : "hidden"} lg:flex w-72 lg:w-64 max-w-[85vw] bg-slate-50 border-r border-slate-200 flex-col justify-between gap-8 h-dvh overflow-y-auto overscroll-contain fixed top-0 left-0 z-50 lg:z-30 font-sans p-5 lg:p-6 text-slate-600 backdrop-blur-md`}
       >
         <div>
           <button
             aria-label="Close menu"
             onClick={closeMenu}
-            className="lg:hidden ml-auto mb-3 flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-800 text-rose-400"
+            className="lg:hidden ml-auto mb-3 flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 text-brand-700"
           >
             <X className="w-5 h-5" />
           </button>
           {/* Brand Header */}
           <div id="brand-header" className="mb-8 flex items-center gap-3 px-1">
-            <div className="bento-mark" aria-hidden="true"><i /><i /><i /></div>
+            <div className="bento-mark" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h1
                   id="brand-title"
-                  className="text-[14px] font-black tracking-tight text-white leading-none"
+                  className="text-[14px] font-black tracking-tight text-slate-900 leading-none"
                 >
                   Cash Diet
                 </h1>
-                <span className="text-[8px] font-extrabold px-1 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 uppercase tracking-widest leading-none">
-                  BETA
-                </span>
               </div>
-              <p
-                id="brand-subtitle"
-                className="text-[9px] font-bold tracking-wider text-rose-400 uppercase mt-1"
-              >
-                Your Wallet's Diet
-              </p>
             </div>
           </div>
 
           {/* Dynamic Synchronization State Unit (styled as Bento item) */}
           <div
             id="sync-status-capsule"
-            className="mb-6 p-4 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-900/80 transition-all text-xs"
+            className="mb-6 p-4 rounded-xl border border-slate-200 bg-white hover:bg-white/80 transition-all text-xs"
           >
             <div className="flex items-center justify-between gap-2 mb-2.5">
-              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[9px]">
+              <span className="font-semibold text-slate-600 uppercase tracking-wider text-xs">
                 My Connection
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-bold text-[9px] ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-bold text-xs ${
                   online
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                    ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-700 border border-amber-500/20"
                 }`}
               >
                 <span
@@ -194,20 +188,20 @@ export default function Sidebar({
                   onShowJoinModal();
                   closeMenu();
                 }}
-                className="w-full py-2 px-3 bg-rose-700 hover:bg-rose-600 text-xs font-semibold text-white rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-rose-700/30"
+                className="w-full py-2 px-3 bg-brand-700 hover:bg-brand-600 text-xs font-semibold text-white rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-brand-700/30"
               >
                 <Radio className="w-3.5 h-3.5 animate-pulse" />
-                Work with Friends
+                Shared workspace
               </button>
             ) : (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[10px] bg-slate-850 p-2 rounded-lg border border-slate-700">
-                  <span className="font-mono text-rose-400 font-bold">
+                <div className="flex items-center justify-between text-xs bg-slate-100 p-2 rounded-lg border border-slate-300">
+                  <span className="font-mono text-brand-700 font-bold">
                     Room: {roomId}
                   </span>
                   <button
                     onClick={onDisconnectRoom}
-                    className="text-rose-400 hover:text-rose-300 font-bold hover:underline cursor-pointer"
+                    className="text-brand-700 hover:text-brand-700 font-bold hover:underline cursor-pointer"
                   >
                     Leave
                   </button>
@@ -215,7 +209,7 @@ export default function Sidebar({
 
                 {activeUsers.length > 0 && (
                   <div className="mt-2">
-                    <div className="flex items-center gap-1 text-[10px] text-slate-400 mb-1 font-semibold">
+                    <div className="flex items-center gap-1 text-xs text-slate-600 mb-1 font-semibold">
                       <Users className="w-3 h-3" />
                       <span>Shared workspace</span>
                     </div>
@@ -223,7 +217,7 @@ export default function Sidebar({
                       {/* Logged in self */}
                       <span
                         title={userEmail}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-950 text-rose-300 border border-rose-900 max-w-[100px] truncate"
+                        className="px-1.5 py-0.5 rounded text-xs font-medium bg-brand-50 text-brand-700 border border-brand-200 max-w-[100px] truncate"
                       >
                         Me ({userName ? userName.slice(0, 8) : "Me"})
                       </span>
@@ -232,7 +226,7 @@ export default function Sidebar({
                         <span
                           key={i}
                           title={u.email}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-medium border text-white max-w-[100px] truncate"
+                          className="px-1.5 py-0.5 rounded text-xs font-medium border text-slate-900 max-w-[100px] truncate"
                           style={{
                             backgroundColor: u.color,
                             borderColor: u.color,
@@ -242,7 +236,7 @@ export default function Sidebar({
                         </span>
                       ))}
                       {activeUsers.length > 3 && (
-                        <span className="text-[10px] self-center text-slate-400 font-bold">
+                        <span className="text-xs self-center text-slate-600 font-bold">
                           +{activeUsers.length - 3}
                         </span>
                       )}
@@ -269,16 +263,16 @@ export default function Sidebar({
                   }}
                   className={`w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     active
-                      ? "bg-slate-800 text-rose-400 border border-slate-700/50 shadow-md font-semibold"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                      ? "bg-brand-100 text-brand-700 font-semibold"
+                      : "text-slate-700 hover:text-brand-700 hover:bg-slate-100"
                   }`}
                 >
                   <Icon
-                    className={`w-4.5 h-4.5 ${active ? "text-rose-400" : "text-slate-400"}`}
+                    className={`w-4.5 h-4.5 ${active ? "text-brand-700" : "text-slate-600"}`}
                   />
                   <span>{item.label}</span>
                   {active && (
-                    <span className="ml-auto w-1.5 h-1.5 bg-rose-400 rounded-full animate-ping" />
+                    <span className="ml-auto w-1.5 h-1.5 bg-brand-400 rounded-full animate-ping" />
                   )}
                 </button>
               );
@@ -288,7 +282,7 @@ export default function Sidebar({
           {/* New Scenario Sidebar Shortcut */}
           <div
             id="new-scenario-box"
-            className="mt-8 pt-4 border-t border-slate-800"
+            className="mt-8 pt-4 border-t border-slate-200"
           >
             <button
               onClick={() => {
@@ -296,7 +290,7 @@ export default function Sidebar({
                 closeMenu();
               }}
               id="btn-sidebar-new-scenario"
-              className="w-full py-2.5 px-4 bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold tracking-wider uppercase rounded-xl transition-all shadow-sm shadow-rose-700/30 text-center cursor-pointer"
+              className="w-full py-2.5 px-4 bg-brand-700 hover:bg-brand-600 text-white text-xs font-semibold tracking-wider uppercase rounded-xl transition-all shadow-sm shadow-brand-700/30 text-center cursor-pointer"
             >
               New Scenario
             </button>
@@ -308,33 +302,33 @@ export default function Sidebar({
           {/* User profile (The Reliable Advisor profile metadata at bottom) */}
           <div
             id="advisor-profile-card"
-            className="flex items-center gap-3 p-3 rounded-xl bg-slate-900 border border-slate-800 shadow-sm"
+            className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-sm"
           >
-            <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-slate-200 overflow-hidden shrink-0">
+            <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-xs font-bold text-slate-800 overflow-hidden shrink-0">
               <span aria-hidden="true">
                 {(userName || "Guest").slice(0, 2).toUpperCase()}
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-200 truncate">
+              <p className="text-xs font-bold text-slate-800 truncate">
                 {userName}
               </p>
-              <p className="text-[10px] text-slate-400 truncate">{userEmail}</p>
+              <p className="text-xs text-slate-600 truncate">{userEmail}</p>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1 text-slate-400 text-xs font-medium">
+          <div className="flex flex-col gap-1 text-slate-600 text-xs font-medium">
             <button
               id="btn-sidebar-help"
               onClick={() => {
                 if (onShowToast) {
                   onShowToast(
-                    "Need help? We save your money plans automatically, so you can check and update them even without internet!",
+                    "Your ledger saves when a change is accepted. Export a backup from the workspace before making major changes.",
                     "info",
                   );
                 }
               }}
-              className="flex items-center gap-2 px-3 py-1.5 hover:text-rose-400 text-slate-400 transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-3 py-1.5 hover:text-brand-700 text-slate-600 transition-colors cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
               <span>Help</span>
@@ -351,7 +345,7 @@ export default function Sidebar({
                   );
                 }
               }}
-              className="flex items-center gap-2 px-3 py-1.5 hover:text-rose-400 text-slate-400 transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-3 py-1.5 hover:text-brand-700 text-slate-600 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Logout</span>

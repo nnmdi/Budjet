@@ -101,7 +101,7 @@ export default function CollaborationHub({
         role="dialog"
         aria-modal="true"
         aria-labelledby="room-heading"
-        className="bg-slate-900 border border-slate-700 text-white rounded-2xl p-6 w-full max-w-lg space-y-5"
+        className="bg-white border border-slate-300 text-slate-900 rounded-2xl p-6 w-full max-w-lg space-y-5"
       >
         <div className="flex justify-between">
           <h2 id="room-heading" className="font-bold">
@@ -111,19 +111,19 @@ export default function CollaborationHub({
             Close
           </button>
         </div>
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-slate-700">
           Shared rooms require server accounts. Invite people you trust to edit
           a shared copy of your budgets. Your personal workspace stays separate.
           Use Reload latest to fetch other editors’ changes.
         </p>
         {!online && (
-          <p role="status" className="text-amber-300">
+          <p role="status" className="text-amber-700">
             You are offline. Server changes cannot be saved.
           </p>
         )}
         {roomId ? (
           <>
-            <p className="break-all text-xs text-slate-400">Room: {roomId}</p>
+            <p className="break-all text-xs text-slate-600">Room: {roomId}</p>
             {invite && (
               <label className="block text-sm">
                 Private invitation
@@ -131,7 +131,7 @@ export default function CollaborationHub({
                   readOnly
                   value={invite}
                   onFocus={(e) => e.target.select()}
-                  className="block w-full bg-slate-950 rounded p-3 mt-2"
+                  className="block w-full bg-slate-50 rounded p-3 mt-2"
                 />
               </label>
             )}
@@ -144,18 +144,18 @@ export default function CollaborationHub({
                       setError("Select and copy the invitation above."),
                     )
                 }
-                className="block text-sm text-rose-300"
+                className="block text-sm text-brand-700"
               >
                 Copy invitation
               </button>
             )}
             <button
               onClick={() => void rotate()}
-              className="text-sm text-rose-300"
+              className="text-sm text-brand-700"
             >
               Issue a new invitation (owner only)
             </button>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               Issuing a new invitation invalidates the previous invitation for
               new members. Existing members keep access.
             </p>
@@ -169,7 +169,7 @@ export default function CollaborationHub({
             ))}
             <button
               onClick={onDisconnectRoom}
-              className="block border border-slate-700 rounded p-2"
+              className="block border border-slate-300 rounded p-2"
             >
               Return to personal workspace
             </button>
@@ -178,7 +178,7 @@ export default function CollaborationHub({
           <>
             <button
               onClick={onCreateRoom}
-              className="w-full bg-rose-700 rounded-xl p-3"
+              className="w-full bg-brand-700 rounded-xl p-3 text-white"
             >
               Create a shared copy
             </button>
@@ -186,7 +186,7 @@ export default function CollaborationHub({
               <button
                 key={r.id}
                 onClick={() => onJoinRoom(r.id)}
-                className="block w-full text-left text-xs text-slate-300 p-2 rounded border border-slate-700"
+                className="block w-full text-left text-xs text-slate-700 p-2 rounded border border-slate-300"
               >
                 Open saved workspace {r.id.slice(0, 8)}{" "}
                 {r.owner ? "(owner)" : ""}
@@ -210,17 +210,17 @@ export default function CollaborationHub({
                   onChange={(e) => setCode(e.target.value)}
                   required
                   maxLength={101}
-                  className="block w-full bg-slate-950 rounded p-3 mt-2"
+                  className="block w-full bg-slate-50 rounded p-3 mt-2"
                 />
               </label>
-              <button className="w-full border border-slate-700 rounded p-3">
+              <button className="w-full border border-slate-300 rounded p-3">
                 Join shared workspace
               </button>
             </form>
           </>
         )}
         {error && (
-          <p role="alert" className="text-sm text-rose-300">
+          <p role="alert" className="text-sm text-brand-700">
             {error}
           </p>
         )}

@@ -82,25 +82,29 @@ export default function AuthOverlay({
           ? "Resend confirmation"
           : "Sign in to your account";
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-slate-950 p-4 text-white">
+    <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 p-4 text-slate-900">
       <form
         onSubmit={submit}
-        className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-7 space-y-5"
+        className="auth-card w-full max-w-md bg-white border border-slate-200 rounded-3xl p-7 space-y-5"
       >
         <div className="text-center">
-          <div className="text-3xl">🍽️💵</div>
+          <div className="bento-mark mx-auto" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
           <h1 className="font-bold text-2xl mt-3">Cash Diet</h1>
-          <h2 className="mt-2 text-sm text-slate-400">{heading}</h2>
+          <h2 className="mt-2 text-sm text-slate-600">{heading}</h2>
         </div>
         {!hosted && (
-          <p className="text-sm text-amber-200">
+          <p className="text-sm text-amber-700">
             This profile saves in this browser only. It has no password or
             access protection. Anyone using this browser can open it. Export
             backups to keep a copy.
           </p>
         )}
         {mode === "register" && hosted && (
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-slate-700">
             Confirm your email before signing in. Browser-only profiles are
             separate; you can restore an exported ledger after signing in.
           </p>
@@ -113,7 +117,7 @@ export default function AuthOverlay({
               onChange={(e) => setName(e.target.value)}
               maxLength={120}
               required={hosted && mode === "register"}
-              className="mt-1 block w-full rounded bg-slate-950 p-3"
+              className="mt-1 block w-full rounded bg-slate-50 p-3"
               autoComplete="name"
             />
           </label>
@@ -126,7 +130,7 @@ export default function AuthOverlay({
             onChange={(e) => setEmail(e.target.value)}
             maxLength={254}
             required
-            className="mt-1 block w-full rounded bg-slate-950 p-3"
+            className="mt-1 block w-full rounded bg-slate-50 p-3"
             autoComplete="email"
           />
         </label>
@@ -143,7 +147,7 @@ export default function AuthOverlay({
               autoComplete={
                 mode === "register" ? "new-password" : "current-password"
               }
-              className="mt-1 block w-full rounded bg-slate-950 p-3"
+              className="mt-1 block w-full rounded bg-slate-50 p-3"
             />
           </label>
         )}
@@ -158,23 +162,23 @@ export default function AuthOverlay({
               maxLength={128}
               required
               autoComplete="new-password"
-              className="mt-1 block w-full rounded bg-slate-950 p-3"
+              className="mt-1 block w-full rounded bg-slate-50 p-3"
             />
           </label>
         )}
         {error && (
-          <p role="alert" className="text-sm text-rose-300">
+          <p role="alert" className="text-sm text-red-700">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="text-sm text-emerald-300">
+          <p role="status" className="text-sm text-emerald-700">
             {notice}
           </p>
         )}
         <button
           disabled={busy}
-          className="w-full bg-rose-700 disabled:opacity-50 rounded-xl p-3 font-bold"
+          className="w-full bg-brand-700 disabled:opacity-50 rounded-xl p-3 font-bold text-white"
         >
           {busy
             ? "Please wait…"
@@ -189,7 +193,7 @@ export default function AuthOverlay({
                     : "Sign in"}
         </button>
         {hosted && (
-          <div className="space-y-3 text-sm text-slate-300">
+          <div className="space-y-3 text-sm text-slate-700">
             <button
               type="button"
               className="block w-full"
@@ -222,7 +226,7 @@ export default function AuthOverlay({
         <button
           type="button"
           onClick={onGuest}
-          className="w-full text-sm text-white"
+          className="w-full text-sm text-slate-900"
         >
           Try a guest workspace (not saved)
         </button>

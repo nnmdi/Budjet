@@ -79,16 +79,16 @@ export default function OverspendingAlerts({
   return (
     <section
       aria-labelledby="overspending-heading"
-      className="mb-6 bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4"
+      className="mb-6 bg-white border border-slate-200 rounded-3xl p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="w-5 h-5 text-rose-400" />
+          <ShieldCheck className="w-5 h-5 text-brand-700" />
           <div>
-            <h3 id="overspending-heading" className="font-bold text-white">
+            <h3 id="overspending-heading" className="font-bold text-slate-900">
               Spending Guard
             </h3>
-            <p className="text-xs text-white">
+            <p className="text-xs text-slate-900">
               {configured} of {states.length} budgets have monthly spending
               limits
             </p>
@@ -99,7 +99,7 @@ export default function OverspendingAlerts({
           aria-expanded={settings}
           aria-controls="spending-settings"
           onClick={() => setSettings(!settings)}
-          className="flex items-center gap-2 text-xs text-white border border-slate-800 rounded-xl px-3 py-2 hover:bg-slate-850"
+          className="flex items-center gap-2 text-xs text-slate-900 border border-slate-200 rounded-xl px-3 py-2 hover:bg-slate-100"
         >
           <SlidersHorizontal className="w-4 h-4" />
           {settings ? "Close settings" : "Set limits"}
@@ -109,7 +109,7 @@ export default function OverspendingAlerts({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="text-sm text-white"
+        className="text-sm text-slate-900"
       >
         {alerts.length
           ? `${alerts.length} spending alert${alerts.length === 1 ? "" : "s"} need attention.`
@@ -121,25 +121,23 @@ export default function OverspendingAlerts({
         {alerts.map((a) => (
           <article
             key={a.id}
-            className={`rounded-2xl border p-4 ${a.severity === "critical" ? "bg-red-950/30 border-red-500/40" : "bg-amber-950/20 border-amber-500/30"}`}
+            className={`rounded-2xl border p-4 ${a.severity === "critical" ? "bg-red-50 border-red-500/40" : "bg-amber-50 border-amber-500/30"}`}
           >
-            <h4
-              className="font-bold text-sm text-white flex items-center gap-2"
-            >
+            <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               {a.severity === "critical" ? "Action needed" : "Heads up"} ·{" "}
               {a.title}
             </h4>
-            <p className="text-sm text-white mt-2">{a.message}</p>
+            <p className="text-sm text-slate-900 mt-2">{a.message}</p>
             <div className="flex flex-wrap gap-4 mt-3 text-xs">
               <button
                 onClick={() => onReview(a.budget)}
-                className="text-white underline underline-offset-4"
+                className="text-slate-900 underline underline-offset-4"
               >
                 Review {a.budget}
               </button>
               <button
-                className="text-white underline underline-offset-4"
+                className="text-slate-900 underline underline-offset-4"
                 onClick={() =>
                   save({
                     ...prefs,
@@ -156,16 +154,16 @@ export default function OverspendingAlerts({
       {settings && (
         <div
           id="spending-settings"
-          className="border-t border-slate-800 pt-4 space-y-4"
+          className="border-t border-slate-200 pt-4 space-y-4"
         >
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-slate-700">
             Monthly limits reset on the first in {ledger.timeZone}. Only posted
             expenses count; income does not erase spending. Minimum balances
             protect the money left in each budget. A blank or zero limit
             disables that rule.
           </p>
           {!states.length && (
-            <p className="text-sm text-white">
+            <p className="text-sm text-slate-900">
               Create a budget first, then set its limits here.
             </p>
           )}
@@ -197,17 +195,17 @@ export default function OverspendingAlerts({
                   }),
                 });
               }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end border border-slate-800 rounded-2xl p-4"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end border border-slate-200 rounded-2xl p-4"
             >
               <div className="min-w-0">
-                <p className="font-bold text-white break-words">
+                <p className="font-bold text-slate-900 break-words">
                   {s.budget.name}
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   Spent this month: {formatCurrency(s.spent / 100)}
                 </p>
               </div>
-              <label className="text-xs text-slate-300">
+              <label className="text-xs text-slate-700">
                 Monthly spending limit ($)
                 <input
                   name="limit"
@@ -217,10 +215,10 @@ export default function OverspendingAlerts({
                   step="0.01"
                   defaultValue={s.limit / 100 || ""}
                   placeholder="e.g. 300"
-                  className="mt-1 w-full rounded-xl p-2 bg-slate-950 text-white border border-slate-800"
+                  className="mt-1 w-full rounded-xl p-2 bg-slate-50 text-slate-900 border border-slate-200"
                 />
               </label>
-              <label className="text-xs text-slate-300">
+              <label className="text-xs text-slate-700">
                 Minimum balance ($)
                 <input
                   name="reserve"
@@ -230,14 +228,14 @@ export default function OverspendingAlerts({
                   step="0.01"
                   defaultValue={s.reserve / 100 || ""}
                   placeholder="e.g. 50"
-                  className="mt-1 w-full rounded-xl p-2 bg-slate-950 text-white border border-slate-800"
+                  className="mt-1 w-full rounded-xl p-2 bg-slate-50 text-slate-900 border border-slate-200"
                 />
               </label>
-              <button className="bg-rose-700 text-white rounded-xl p-2 text-sm font-bold">
+              <button className="bg-brand-700 text-white rounded-xl p-2 text-sm font-bold">
                 Save {s.budget.name} limits
               </button>
               {s.limit > 0 && (
-                <p className="sm:col-span-2 lg:col-span-4 text-xs text-slate-300">
+                <p className="sm:col-span-2 lg:col-span-4 text-xs text-slate-700">
                   {formatCurrency(s.remaining / 100)} left in this month's limit
                   · about {formatCurrency(s.dailyAllowance / 100)}/day across{" "}
                   {s.daysLeft} remaining days, including today.
@@ -245,7 +243,7 @@ export default function OverspendingAlerts({
               )}
             </form>
           ))}
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             Alerts update while the app is open. Settings and acknowledgements
             stay in this browser for this profile and workspace; they are not
             included in ledger backups. Acknowledged alerts return at a higher
@@ -253,7 +251,7 @@ export default function OverspendingAlerts({
             assume the same average spending rate.
           </p>
           <button
-            className="text-xs text-white underline"
+            className="text-xs text-slate-900 underline"
             onClick={() => save({ ...prefs, acknowledged: [] })}
           >
             Show acknowledged alerts again
@@ -261,7 +259,7 @@ export default function OverspendingAlerts({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-red-700">
           {error}
         </p>
       )}

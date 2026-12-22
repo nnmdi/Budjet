@@ -71,17 +71,17 @@ export default function AccountAction({
     }
   };
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-7 space-y-5"
+        className="auth-card w-full max-w-md rounded-2xl bg-white border border-slate-200 p-7 space-y-5"
       >
         <h1 className="text-xl font-bold">
           {verify ? "Confirm your email" : "Choose a new password"}
         </h1>
         {!message ? (
           <>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-slate-700">
               {verify
                 ? "Enter the password you chose when creating this account. If you did not create it, return to sign in and use password recovery."
                 : "Use 12–128 characters. This will sign out all existing sessions. You will sign in again afterward."}
@@ -96,7 +96,7 @@ export default function AccountAction({
                 autoComplete={verify ? "current-password" : "new-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="block w-full bg-slate-950 p-3 rounded mt-1"
+                className="block w-full bg-slate-50 p-3 rounded mt-1"
               />
             </label>
             {!verify && (
@@ -110,13 +110,13 @@ export default function AccountAction({
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="block w-full bg-slate-950 p-3 rounded mt-1"
+                  className="block w-full bg-slate-50 p-3 rounded mt-1"
                 />
               </label>
             )}
             <button
               disabled={busy}
-              className="w-full rounded-xl bg-rose-700 p-3"
+              className="w-full rounded-xl bg-brand-700 p-3 text-white"
             >
               {busy
                 ? "Please wait…"
@@ -126,19 +126,19 @@ export default function AccountAction({
             </button>
           </>
         ) : (
-          <p role="status" className="text-emerald-300">
+          <p role="status" className="text-emerald-700">
             {message}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-rose-300 text-sm">
+          <p role="alert" className="text-red-700 text-sm">
             {error}
           </p>
         )}
         <button
           type="button"
           onClick={onDone}
-          className="block w-full text-sm text-slate-300"
+          className="block w-full text-sm text-slate-700"
         >
           Return to sign in
         </button>

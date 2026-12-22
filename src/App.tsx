@@ -334,11 +334,6 @@ export default function App() {
     setBudgetToDelete(null);
     setActiveBudgetFilter(null);
   };
-  const handleArchiveOldFunds = () =>
-    triggerToast(
-      "Your ledger history is retained. Use Export backup before removing records.",
-      "info",
-    );
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(workspace.ledger, null, 2)], {
       type: "application/json",
@@ -374,25 +369,20 @@ export default function App() {
     );
   }, [budgets]);
 
-  const monthlySpendTotal = useMemo(() => {
+  // Posted monthly totals use the same workspace calendar as the ledger.
+  const monthlyTotals = useMemo(() => {
     const day = todayIn(workspace.ledger.timeZone);
-    return (
-      transactions
-        .filter(
-          (t) =>
-            isPosted(t, day) &&
-            t.type === "expense" &&
-            t.date.slice(0, 7) === day.slice(0, 7),
-        )
-        .reduce((sum, t) => sum + cents(t.amount), 0) / 100
+    const totals = transactions.reduce(
+      (result, t) => {
+        if (isPosted(t, day) && t.date.slice(0, 7) === day.slice(0, 7)) {
+          result[t.type] += cents(t.amount);
+        }
+        return result;
+      },
+      { profit: 0, expense: 0 },
     );
+    return { income: totals.profit / 100, spending: totals.expense / 100 };
   }, [transactions, workspace.ledger.timeZone]);
-  const liquidityComparison = {
-    text: "Posted funds across your budgets",
-    percentage: 0,
-    isIncrease: true,
-    hasHistory: false,
-  };
 
   // --- DYNAMIC ADVISOR TIPS BASED ON REGISTERED BUDGETS ---
   const advisorTip = useMemo(() => {
@@ -401,14 +391,7 @@ export default function App() {
     // Case 1: No budgets
     if (budgetList.length === 0) {
       return {
-        text: (
-          <>
-            No active budgets registered. Create a new{" "}
-            <strong>Savings Goal</strong> or <strong>Institutional Fund</strong>{" "}
-            to generate tailored financial trajectory tips and unlock advisor
-            intelligence!
-          </>
-        ),
+        text: <>Create a budget to start tracking your funds and spending.</>,
         actionLabel: "Create First Budget",
         onClick: () => setShowQuickCreate(true),
       };
@@ -421,15 +404,15 @@ export default function App() {
         text: (
           <>
             You have registered <strong>{single.name}</strong> with a balance of{" "}
-            <strong>{formatCurrency(single.balance)}</strong>. To enhance wealth
-            durability, consider establishing a separate{" "}
-            <strong>Emergency Buffer</strong> to absorb short-term volatility.
+            <strong>{formatCurrency(single.balance)}</strong>. Consider creating
+            a separate <strong>Emergency Buffer</strong> for unexpected
+            expenses.
           </>
         ),
         actionLabel: "Register Emergency Buffer",
         onClick: () => {
           setNewNameInput("Emergency Goal");
-          setNewBalanceInput("1000");
+          setNewBalanceInput("");
           setShowQuickCreate(true);
         },
       };
@@ -441,10 +424,9 @@ export default function App() {
       return {
         text: (
           <>
-            Caution: Your budget <strong>{thinBudget.name}</strong> has a low
-            liquidity of <strong>{formatCurrency(thinBudget.balance)}</strong>.
-            Consider reallocating asset shares from healthier reserves to
-            support its velocity.
+            Your budget <strong>{thinBudget.name}</strong> has a balance of{" "}
+            <strong>{formatCurrency(thinBudget.balance)}</strong>. Review its
+            planned expenses and minimum reserve.
           </>
         ),
         actionLabel: `Manage ${thinBudget.name}`,
@@ -486,11 +468,9 @@ export default function App() {
     return {
       text: (
         <>
-          Excellent diversification! Your major treasury,{" "}
-          <strong>{topBudget.name}</strong>, holds{" "}
-          <strong>{formatCurrency(topBudget.balance)}</strong> of your
-          portfolio. Consider setting up daily recurring checks or automatic
-          micro-savings plans inside your detailed view.
+          Your largest budget, <strong>{topBudget.name}</strong>, holds{" "}
+          <strong>{formatCurrency(topBudget.balance)}</strong> in available
+          funds. Review its balance and savings goal.
         </>
       ),
       actionLabel: `Focus on ${topBudget.name}`,
@@ -516,13 +496,13 @@ export default function App() {
     );
   if (!authReady)
     return (
-      <div className="p-8 text-white bg-slate-950 min-h-screen">
+      <div className="p-8 text-slate-900 bg-slate-50 min-h-screen">
         Checking account session…
       </div>
     );
   if ((userEmail || isGuestMode) && !workspace.ready)
     return (
-      <div className="p-8 text-white bg-slate-950 min-h-screen space-y-4">
+      <div className="p-8 text-slate-900 bg-slate-50 min-h-screen space-y-4">
         <p>Loading ledger…</p>
         <button onClick={() => location.reload()}>Retry</button>
         <button onClick={handleLogout}>Sign out</button>
@@ -550,7 +530,7 @@ export default function App() {
   // --- Auth Wall Gate ---
   if (!userEmail && !isGuestMode) {
     return (
-      <div className="min-h-screen bg-[#161a15] flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <AuthOverlay
           onLogin={handleLogin}
           onGuest={() => {
@@ -571,7 +551,7 @@ export default function App() {
   return (
     <div
       id="application-container"
-      className="min-h-screen dark-theme bg-slate-950 text-slate-705 lg:pl-64 font-sans antialiased"
+      className="min-h-screen bg-slate-50 text-slate-900 lg:pl-64 font-sans antialiased"
     >
       {/* Sidebar navigation */}
       <Sidebar
@@ -587,7 +567,7 @@ export default function App() {
           setCurrentTab("calculator");
           setActiveBudgetFilter(null);
         }}
-        userEmail={userEmail || "guest@example.com"}
+        userEmail={userEmail || "Guest session"}
         userName={userName || "Guest User"}
         onLogout={handleLogout}
         onShowJoinModal={() => setShowJoinModal(true)}
@@ -596,8 +576,11 @@ export default function App() {
       />
 
       {/* Main Screen Container content area */}
-      <main id="app-main" className="min-w-0 px-4 pt-5 pb-20 sm:px-6 lg:pr-8">
-        <div className="mb-4 flex flex-wrap gap-3 text-xs text-slate-300">
+      <main
+        id="app-main"
+        className="min-w-0 px-4 pt-6 pb-16 sm:px-6 lg:px-8 xl:px-10"
+      >
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
           <span>
             {apiAvailable
               ? "Server account"
@@ -632,16 +615,16 @@ export default function App() {
         </div>
         {/* Guest Warning Banner */}
         {!userEmail && isGuestMode && (
-          <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white animate-fadeIn">
+          <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-900 animate-fadeIn">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-amber-500/15 rounded-xl text-amber-400 shrink-0">
+              <div className="p-2 bg-amber-500/15 rounded-xl text-amber-700 shrink-0">
                 <AlertCircle className="w-5 h-5 animate-pulse" />
               </div>
               <div>
-                <p className="font-extrabold text-[13px] text-white leading-tight">
+                <p className="font-extrabold text-[13px] text-slate-900 leading-tight">
                   Guest Workspace / Transient Session
                 </p>
-                <p className="text-[11px] text-white mt-1 leading-relaxed">
+                <p className="text-xs text-slate-900 mt-1 leading-relaxed">
                   Your transactions and budgets are NOT being saved. Create an
                   account or log in to persist your personal ledger across
                   sessions.
@@ -652,7 +635,7 @@ export default function App() {
               onClick={() => {
                 setIsGuestMode(false);
               }}
-              className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white font-bold rounded-xl transition duration-150 shadow-md shadow-rose-700/10 hover:shadow-rose-600/20 text-xs shrink-0 cursor-pointer"
+              className="px-4 py-2 bg-brand-700 hover:bg-brand-600 text-white font-bold rounded-xl transition duration-150 shadow-md shadow-brand-700/10 hover:shadow-brand-600/20 text-xs shrink-0 cursor-pointer"
             >
               🔐 Create Account / Login
             </button>
@@ -662,13 +645,13 @@ export default function App() {
         {/* Dynamic Nav Header Bar */}
         <header
           id="tab-nav-header"
-          className="flex items-center justify-between gap-4 flex-wrap xl:flex-nowrap mb-8 border-b border-slate-800/80 pb-5"
+          className="flex items-center justify-between gap-4 flex-wrap xl:flex-nowrap mb-8 border-b border-slate-200/80 pb-5"
         >
           <div className="flex items-center gap-4">
             {activeBudgetFilter ? (
               <button
                 onClick={() => setActiveBudgetFilter(null)}
-                className="p-1.5 hover:bg-slate-800 rounded border border-slate-850 text-slate-400 hover:text-white transition-all cursor-pointer"
+                className="p-1.5 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 hover:text-slate-900 transition-all cursor-pointer"
                 title="Return to dashboard"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -676,13 +659,15 @@ export default function App() {
             ) : null}
             <h2
               id="view-title"
-              className="text-xl sm:text-2xl font-black tracking-tight text-white capitalize break-words"
+              className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 capitalize break-words"
             >
               {activeBudgetFilter
                 ? `Budget / ${activeBudgetFilter}`
                 : currentTab === "dashboard"
                   ? "Home"
-                  : currentTab}
+                  : currentTab === "projections"
+                    ? "Money Forecast"
+                    : currentTab}
             </h2>
           </div>
 
@@ -691,28 +676,20 @@ export default function App() {
             id="header-actions"
             className="flex items-center gap-2 sm:gap-4 flex-wrap"
           >
-            {/* Search Box */}
-            <div className="hidden sm:block text-slate-400 text-xs bg-slate-900 border border-slate-800 px-4 py-1.5 rounded-lg w-52 flex items-center justify-between font-medium">
-              <span className="truncate max-w-[150px]">
-                {userEmail || "Guest Session"}
-              </span>
-              <Wifi
-                className={`w-3.5 h-3.5 shrink-0 ${online ? "text-rose-455" : "text-amber-500 animate-pulse"}`}
-              />
-            </div>
-
             {/* Undo / Redo triggers */}
-            <div className="flex items-center border border-slate-800 bg-slate-900 rounded-lg p-1 gap-1">
+            <div className="flex items-center border border-slate-200 bg-white rounded-lg p-1 gap-1">
               <button
                 onClick={executeUndo}
-                className={`p-1.5 rounded hover:bg-slate-850 transition-colors cursor-pointer ${undoStack.length === 0 ? "opacity-30 cursor-not-allowed text-slate-500" : "text-rose-400"}`}
+                disabled={undoStack.length === 0}
+                className={`p-1.5 rounded hover:bg-slate-100 transition-colors cursor-pointer ${undoStack.length === 0 ? "opacity-30 cursor-not-allowed text-slate-500" : "text-brand-700"}`}
                 title="Undo last action"
               >
                 <RotateCcw className="w-4.5 h-4.5" />
               </button>
               <button
                 onClick={executeRedo}
-                className={`p-1.5 rounded hover:bg-slate-850 transition-colors cursor-pointer ${redoStack.length === 0 ? "opacity-30 cursor-not-allowed text-slate-500" : "text-rose-400"}`}
+                disabled={redoStack.length === 0}
+                className={`p-1.5 rounded hover:bg-slate-100 transition-colors cursor-pointer ${redoStack.length === 0 ? "opacity-30 cursor-not-allowed text-slate-500" : "text-brand-700"}`}
                 title="Redo action"
               >
                 <RotateCw className="w-4.5 h-4.5" />
@@ -725,794 +702,800 @@ export default function App() {
                 onClick={() => {
                   const bList = Object.keys(budgets);
                   if (bList.length === 0) {
-                    triggerToast(
-                      "Please create a budget first via Quick Actions panel.",
-                      "warning",
-                    );
+                    triggerToast("Please create a budget first.", "warning");
                     return;
                   }
+                  setCurrentTab("budgets");
                   setActiveBudgetFilter(bList[0]);
                 }}
                 id="btn-header-add-transaction"
-                className="py-2.5 px-4 bg-black hover:bg-slate-800 text-white text-xs font-bold uppercase tracking-wider rounded transition-all cursor-pointer shadow"
+                className="py-2.5 px-4 bg-brand-700 hover:bg-brand-650 text-white rounded-lg transition-all cursor-pointer"
               >
+                <Plus
+                  className="inline-block w-4 h-4 mr-1.5"
+                  aria-hidden="true"
+                />{" "}
                 Add Transaction
               </button>
             )}
           </div>
         </header>
 
-        <OverspendingAlerts
-          key={JSON.stringify([userEmail || "guest", roomId || "personal"])}
-          scope={JSON.stringify([userEmail || "guest", roomId || "personal"])}
-          ledger={workspace.ledger}
-          onReview={(name) => { setCurrentTab("budgets"); setActiveBudgetFilter(name); }}
-        />
+        {(currentTab !== "dashboard" || activeBudgetFilter) && (
+          <OverspendingAlerts
+            key={JSON.stringify([userEmail || "guest", roomId || "personal"])}
+            scope={JSON.stringify([userEmail || "guest", roomId || "personal"])}
+            ledger={workspace.ledger}
+            onReview={(name) => {
+              setCurrentTab("budgets");
+              setActiveBudgetFilter(name);
+            }}
+          />
+        )}
         {/* --- ROUTED WORKSPACE VIEWS --- */}
-        <div className="bento-workspace" key={`${currentTab}-${activeBudgetFilter ?? "all"}`}>
-
-        {currentTab === "calculator" ? (
-          <Calculator budgets={budgets} />
-        ) : currentTab === "budgets" && !activeBudgetFilter ? (
-          // Tab 2: Budgets overview grid representation
-          <div className="space-y-6 max-w-7xl mx-auto">
-            <ActiveBudgets
+        <div
+          className="bento-workspace"
+          key={`${currentTab}-${activeBudgetFilter ?? "all"}`}
+        >
+          {currentTab === "calculator" ? (
+            <Calculator budgets={budgets} />
+          ) : currentTab === "budgets" && !activeBudgetFilter ? (
+            // Tab 2: Budgets overview grid representation
+            <div className="space-y-6 max-w-7xl mx-auto">
+              <ActiveBudgets
+                budgets={budgets}
+                transactions={transactions}
+                onManageBudget={(name) => {
+                  setActiveBudgetFilter(name);
+                }}
+                onCreateBudget={() => setShowQuickCreate(true)}
+              />
+            </div>
+          ) : currentTab === "transactions" && !activeBudgetFilter ? (
+            // Tab 3: Transactions complete dataset spreadsheet listing
+            <div className="max-w-7xl mx-auto">
+              <RecentActivity
+                transactions={transactions}
+                mode="budget-view"
+                onDeleteTransactions={handleDeleteTransactionsBatch}
+                onImportTransactions={handleImportTransactionsBatch}
+                existingBudgetNames={Object.keys(budgets)}
+              />
+            </div>
+          ) : currentTab === "projections" ? (
+            // Tab: Smart Projections & Asset Forecasts
+            <SmartProjections
               budgets={budgets}
               transactions={transactions}
-              onManageBudget={(name) => {
-                setActiveBudgetFilter(name);
-              }}
-              onCreateBudget={() => setShowQuickCreate(true)}
-              onShowToast={triggerToast}
+              dueBills={dueBills}
             />
-          </div>
-        ) : currentTab === "transactions" && !activeBudgetFilter ? (
-          // Tab 3: Transactions complete dataset spreadsheet listing
-          <div className="max-w-7xl mx-auto">
-            <RecentActivity
-              transactions={transactions}
-              mode="budget-view"
-              onDeleteTransactions={handleDeleteTransactionsBatch}
-              onImportTransactions={handleImportTransactionsBatch}
-              existingBudgetNames={Object.keys(budgets)}
-            />
-          </div>
-        ) : currentTab === "projections" ? (
-          // Tab: Smart Projections & Asset Forecasts
-          <SmartProjections
-            budgets={budgets}
-            transactions={transactions}
-            dueBills={dueBills}
-          />
-        ) : currentTab === "settings" ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-2xl space-y-4 text-slate-300">
-            <h3 className="text-lg font-bold text-white">Workspace settings</h3>
-            <p className="text-sm">
-              Calendar timezone: {workspace.ledger.timeZone}. Scheduled entries
-              become posted on their due date in this timezone.
-            </p>
-            <p className="text-sm">
-              {apiAvailable
-                ? "Changes save after the server accepts them. If another editor changes this workspace first, reload the latest revision before retrying."
-                : "Changes save as one snapshot in this browser. Local profiles do not restrict access. Keep exported backups somewhere private."}
-            </p>
-            <button
-              onClick={exportBackup}
-              className="rounded-xl bg-rose-700 p-3 text-white"
-            >
-              Export full backup
-            </button>
-            <p className="text-xs">
-              Use Restore backup above to replace this workspace. Undo and redo
-              apply to changes from this session.
-            </p>
-          </div>
-        ) : activeBudgetFilter ? (
-          // Tab 5: Dynamic Specific Budget Detailed Desk (Screenshot 2)
-          <div className="space-y-8 max-w-7xl mx-auto">
-            {/* Dark balance detail card header */}
-            <div
-              id="budget-detail-card"
-              className="bg-[#292d24] rounded-lg p-6 text-white border border-[#454c3b] shadow-lg relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6"
-            >
-              <div className="space-y-3 z-10 flex-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-sans">
-                  Total Available Balance
-                </span>
-                <h1 className="text-3xl md:text-4xl font-extrabold font-mono tracking-tight text-white mt-1">
-                  {formatCurrency(budgets[activeBudgetFilter]?.balance || 0)}
-                </h1>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="flex items-center gap-1 text-xs text-emerald-400 font-bold font-sans">
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    <span>Posted balance · scheduled entries are separate</span>
+          ) : currentTab === "settings" ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-6 max-w-2xl space-y-4 text-slate-700">
+              <h3 className="text-lg font-bold text-slate-900">
+                Workspace settings
+              </h3>
+              <p className="text-sm">
+                Calendar timezone: {workspace.ledger.timeZone}. Scheduled
+                entries become posted on their due date in this timezone.
+              </p>
+              <p className="text-sm">
+                {apiAvailable
+                  ? "Changes save after the server accepts them. If another editor changes this workspace first, reload the latest revision before retrying."
+                  : "Changes save as one snapshot in this browser. Local profiles do not restrict access. Keep exported backups somewhere private."}
+              </p>
+              <button
+                onClick={exportBackup}
+                className="rounded-xl bg-brand-700 p-3 text-white"
+              >
+                Export full backup
+              </button>
+              <p className="text-xs">
+                Use Restore backup above to replace this workspace. Undo and
+                redo apply to changes from this session.
+              </p>
+            </div>
+          ) : activeBudgetFilter ? (
+            // Tab 5: Dynamic Specific Budget Detailed Desk (Screenshot 2)
+            <div className="space-y-8 max-w-7xl mx-auto">
+              {/* Dark balance detail card header */}
+              <div
+                id="budget-detail-card"
+                className="bg-white rounded-lg p-6 text-slate-900 border border-slate-200 shadow-lg relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6"
+              >
+                <div className="space-y-3 z-10 flex-1">
+                  <span className="text-xs font-bold text-slate-600 uppercase tracking-widest font-sans">
+                    Total Available Balance
                   </span>
-                </div>
+                  <h1 className="text-3xl md:text-4xl font-extrabold font-mono tracking-tight text-slate-900 mt-1">
+                    {formatCurrency(budgets[activeBudgetFilter]?.balance || 0)}
+                  </h1>
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold font-sans">
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      <span>
+                        Posted balance · scheduled entries are separate
+                      </span>
+                    </span>
+                  </div>
 
-                <div className="flex items-center gap-2.5 pt-3">
-                  <button
-                    onClick={() => handleResetBalance(activeBudgetFilter)}
-                    className="py-2 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-white font-semibold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    Reset Balance
-                  </button>
-                  <button
-                    onClick={() => handleDeleteBudgetDirect(activeBudgetFilter)}
-                    className="py-2 px-4 bg-rose-950/45 hover:bg-rose-900 border border-rose-900 text-rose-300 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
-                  >
-                    Delete Budget
-                  </button>
-                </div>
-
-                {/* 'Budget Goal' progress tracker */}
-                <div className="border-t border-slate-800/80 pt-4 mt-4 space-y-3 max-w-lg">
-                  {isEditingGoal ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const val = parseFloat(goalInputValue);
-                        if (isNaN(val) || val <= 0) {
-                          handleSetBudgetGoal(activeBudgetFilter, undefined);
-                        } else {
-                          handleSetBudgetGoal(activeBudgetFilter, val);
-                        }
-                        setIsEditingGoal(false);
-                      }}
-                      className="flex items-center gap-2"
+                  <div className="flex items-center gap-2.5 pt-3">
+                    <button
+                      onClick={() => handleResetBalance(activeBudgetFilter)}
+                      className="py-2 px-4 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-xs text-slate-900 font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">
-                          $
-                        </span>
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="any"
-                          placeholder="e.g. 5000"
-                          value={goalInputValue}
-                          onChange={(e) => setGoalInputValue(e.target.value)}
-                          className="w-32 pl-6 pr-2 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white font-mono outline-none focus:border-rose-500"
-                          required
-                          autoFocus
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold rounded cursor-pointer transition-all"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingGoal(false)}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-350 text-[11px] font-medium rounded cursor-pointer transition-all"
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="flex items-center justify-between w-full">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest font-sans">
-                          Budget Goal:
-                        </span>
-                        <span className="text-sm font-bold font-mono text-white">
-                          {budgets[activeBudgetFilter]?.targetBalance !==
-                            undefined &&
-                          budgets[activeBudgetFilter]!.targetBalance! > 0
-                            ? formatCurrency(
-                                budgets[activeBudgetFilter]!.targetBalance!,
-                              )
-                            : "No Goal Set"}
-                        </span>
-                        {budgets[activeBudgetFilter]?.targetBalance !==
-                          undefined &&
-                          budgets[activeBudgetFilter]!.targetBalance! > 0 && (
-                            <span className="text-[11px] font-bold text-rose-450 font-sans ml-1">
-                              (
-                              {Math.round(
-                                Math.min(
-                                  100,
-                                  Math.max(
-                                    0,
-                                    ((budgets[activeBudgetFilter]?.balance ||
-                                      0) /
-                                      budgets[activeBudgetFilter]!
-                                        .targetBalance!) *
-                                      100,
-                                  ),
-                                ),
-                              )}
-                              % reached)
-                            </span>
-                          )}
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <button
-                          onClick={() => {
-                            const currentTarget =
-                              budgets[activeBudgetFilter]?.targetBalance;
-                            setGoalInputValue(
-                              currentTarget ? currentTarget.toString() : "",
-                            );
-                            setIsEditingGoal(true);
-                          }}
-                          className="text-[11px] font-bold text-rose-400 hover:text-rose-300 font-sans cursor-pointer hover:underline"
-                        >
-                          {budgets[activeBudgetFilter]?.targetBalance !==
-                            undefined &&
-                          budgets[activeBudgetFilter]!.targetBalance! > 0
-                            ? "Edit Goal"
-                            : "Set Goal"}
-                        </button>
-                        {budgets[activeBudgetFilter]?.targetBalance !==
-                          undefined &&
-                          budgets[activeBudgetFilter]!.targetBalance! > 0 && (
-                            <button
-                              onClick={() => {
-                                handleSetBudgetGoal(
-                                  activeBudgetFilter,
-                                  undefined,
-                                );
-                              }}
-                              className="text-[11px] text-slate-500 hover:text-rose-450 font-sans cursor-pointer hover:underline"
-                            >
-                              Remove
-                            </button>
-                          )}
-                      </div>
-                    </div>
-                  )}
+                      Reset Balance
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleDeleteBudgetDirect(activeBudgetFilter)
+                      }
+                      className="py-2 px-4 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
+                    >
+                      Delete Budget
+                    </button>
+                  </div>
 
-                  {budgets[activeBudgetFilter]?.targetBalance !== undefined &&
-                    budgets[activeBudgetFilter]!.targetBalance! > 0 && (
-                      <div className="space-y-1.5 pt-0.5">
-                        <div className="relative w-full h-2.5 bg-slate-900 border border-slate-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-rose-700 to-rose-400 rounded-full transition-all duration-500"
-                            style={{
-                              width: `${Math.round(Math.min(100, Math.max(0, ((budgets[activeBudgetFilter]?.balance || 0) / budgets[activeBudgetFilter]!.targetBalance!) * 100)))}%`,
-                            }}
+                  {/* 'Budget Goal' progress tracker */}
+                  <div className="border-t border-slate-200/80 pt-4 mt-4 space-y-3 max-w-lg">
+                    {isEditingGoal ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const val = parseFloat(goalInputValue);
+                          if (isNaN(val) || val <= 0) {
+                            handleSetBudgetGoal(activeBudgetFilter, undefined);
+                          } else {
+                            handleSetBudgetGoal(activeBudgetFilter, val);
+                          }
+                          setIsEditingGoal(false);
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-600">
+                            $
+                          </span>
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="any"
+                            placeholder="e.g. 5000"
+                            value={goalInputValue}
+                            onChange={(e) => setGoalInputValue(e.target.value)}
+                            className="w-32 pl-6 pr-2 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-900 font-mono outline-none focus:border-brand-500"
+                            required
+                            autoFocus
                           />
                         </div>
-
-                        <p className="text-[11px] text-slate-300 font-sans tracking-wide">
-                          {Math.round(
-                            Math.min(
-                              100,
-                              Math.max(
-                                0,
-                                ((budgets[activeBudgetFilter]?.balance || 0) /
-                                  budgets[activeBudgetFilter]!.targetBalance!) *
-                                  100,
-                              ),
-                            ),
-                          ) >= 100 ? (
-                            <span className="text-emerald-400 font-bold flex items-center gap-1">
-                              ✨ Goal achieved! Fantastic savings and tracking!
-                            </span>
-                          ) : (
-                            <span>
-                              Saved{" "}
-                              <strong>
-                                {formatCurrency(
-                                  budgets[activeBudgetFilter]?.balance || 0,
-                                )}
-                              </strong>{" "}
-                              of{" "}
-                              <strong>
-                                {formatCurrency(
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 bg-brand-700 hover:bg-brand-600 text-white text-xs font-bold rounded cursor-pointer transition-all"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingGoal(false)}
+                          className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium rounded cursor-pointer transition-all"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-600 uppercase tracking-widest font-sans">
+                            Budget Goal:
+                          </span>
+                          <span className="text-sm font-bold font-mono text-slate-900">
+                            {budgets[activeBudgetFilter]?.targetBalance !==
+                              undefined &&
+                            budgets[activeBudgetFilter]!.targetBalance! > 0
+                              ? formatCurrency(
                                   budgets[activeBudgetFilter]!.targetBalance!,
-                                )}
-                              </strong>{" "}
-                              target. Only{" "}
-                              <strong>
-                                {formatCurrency(
-                                  Math.max(
-                                    0,
-                                    budgets[activeBudgetFilter]!
-                                      .targetBalance! -
-                                      (budgets[activeBudgetFilter]?.balance ||
-                                        0),
+                                )
+                              : "No Goal Set"}
+                          </span>
+                          {budgets[activeBudgetFilter]?.targetBalance !==
+                            undefined &&
+                            budgets[activeBudgetFilter]!.targetBalance! > 0 && (
+                              <span className="text-xs font-bold text-brand-700 font-sans ml-1">
+                                (
+                                {Math.round(
+                                  Math.min(
+                                    100,
+                                    Math.max(
+                                      0,
+                                      ((budgets[activeBudgetFilter]?.balance ||
+                                        0) /
+                                        budgets[activeBudgetFilter]!
+                                          .targetBalance!) *
+                                        100,
+                                    ),
                                   ),
                                 )}
-                              </strong>{" "}
-                              left!
-                            </span>
-                          )}
-                        </p>
+                                % reached)
+                              </span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => {
+                              const currentTarget =
+                                budgets[activeBudgetFilter]?.targetBalance;
+                              setGoalInputValue(
+                                currentTarget ? currentTarget.toString() : "",
+                              );
+                              setIsEditingGoal(true);
+                            }}
+                            className="text-xs font-bold text-brand-700 hover:text-brand-700 font-sans cursor-pointer hover:underline"
+                          >
+                            {budgets[activeBudgetFilter]?.targetBalance !==
+                              undefined &&
+                            budgets[activeBudgetFilter]!.targetBalance! > 0
+                              ? "Edit Goal"
+                              : "Set Goal"}
+                          </button>
+                          {budgets[activeBudgetFilter]?.targetBalance !==
+                            undefined &&
+                            budgets[activeBudgetFilter]!.targetBalance! > 0 && (
+                              <button
+                                onClick={() => {
+                                  handleSetBudgetGoal(
+                                    activeBudgetFilter,
+                                    undefined,
+                                  );
+                                }}
+                                className="text-xs text-slate-500 hover:text-brand-700 font-sans cursor-pointer hover:underline"
+                              >
+                                Remove
+                              </button>
+                            )}
+                        </div>
                       </div>
                     )}
+
+                    {budgets[activeBudgetFilter]?.targetBalance !== undefined &&
+                      budgets[activeBudgetFilter]!.targetBalance! > 0 && (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="relative w-full h-2.5 bg-white border border-slate-200 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-brand-700 to-brand-400 rounded-full transition-all duration-500"
+                              style={{
+                                width: `${Math.round(Math.min(100, Math.max(0, ((budgets[activeBudgetFilter]?.balance || 0) / budgets[activeBudgetFilter]!.targetBalance!) * 100)))}%`,
+                              }}
+                            />
+                          </div>
+
+                          <p className="text-xs text-slate-700 font-sans tracking-wide">
+                            {Math.round(
+                              Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  ((budgets[activeBudgetFilter]?.balance || 0) /
+                                    budgets[activeBudgetFilter]!
+                                      .targetBalance!) *
+                                    100,
+                                ),
+                              ),
+                            ) >= 100 ? (
+                              <span className="text-emerald-700 font-bold flex items-center gap-1">
+                                ✨ Goal achieved! Fantastic savings and
+                                tracking!
+                              </span>
+                            ) : (
+                              <span>
+                                Saved{" "}
+                                <strong>
+                                  {formatCurrency(
+                                    budgets[activeBudgetFilter]?.balance || 0,
+                                  )}
+                                </strong>{" "}
+                                of{" "}
+                                <strong>
+                                  {formatCurrency(
+                                    budgets[activeBudgetFilter]!.targetBalance!,
+                                  )}
+                                </strong>{" "}
+                                target. Only{" "}
+                                <strong>
+                                  {formatCurrency(
+                                    Math.max(
+                                      0,
+                                      budgets[activeBudgetFilter]!
+                                        .targetBalance! -
+                                        (budgets[activeBudgetFilter]?.balance ||
+                                          0),
+                                    ),
+                                  )}
+                                </strong>{" "}
+                                left!
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      )}
+                  </div>
+                </div>
+
+                {/* Due Today panel inside Detailed view */}
+                <div className="w-full md:w-80 shrink-0 z-10">
+                  <DueToday
+                    onAssignBudget={(id, budget) =>
+                      void workspace.edit((current) => ({
+                        ...current,
+                        bills: current.bills.map((b) =>
+                          b.id === id ? { ...b, budget } : b,
+                        ),
+                      }))
+                    }
+                    budgetNames={Object.keys(budgets)}
+                    bills={dueBills}
+                    onPayBill={handlePayBill}
+                    paidIds={paidBills}
+                    onAddBill={handleCreateBill}
+                    onDeleteBill={handleDeleteBill}
+                  />
+                </div>
+
+                {/* Absolute background card deco shape */}
+                <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none transform translate-y-6 translate-x-6">
+                  <PiggyBank className="w-64 h-64 text-sky-700" />
                 </div>
               </div>
 
-              {/* Due Today panel inside Detailed view */}
-              <div className="w-full md:w-80 shrink-0 z-10">
-                <DueToday
-                  onAssignBudget={(id, budget) =>
-                    void workspace.edit((current) => ({
-                      ...current,
-                      bills: current.bills.map((b) =>
-                        b.id === id ? { ...b, budget } : b,
-                      ),
-                    }))
-                  }
-                  budgetNames={Object.keys(budgets)}
-                  bills={dueBills}
-                  onPayBill={handlePayBill}
-                  paidIds={paidBills}
-                  onAddBill={handleCreateBill}
-                  onDeleteBill={handleDeleteBill}
-                />
-              </div>
+              {/* Split row content layout */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Add Transaction form card */}
+                <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm h-fit">
+                  <h3 className="text-base font-black text-slate-900 tracking-tight mb-4">
+                    New Transaction
+                  </h3>
 
-              {/* Absolute background card deco shape */}
-              <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none transform translate-y-6 translate-x-6">
-                <PiggyBank className="w-64 h-64 text-sky-400" />
-              </div>
-            </div>
-
-            {/* Split row content layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Add Transaction form card */}
-              <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 shadow-sm h-fit">
-                <h3 className="text-base font-black text-white tracking-tight mb-4">
-                  New Transaction
-                </h3>
-
-                <form
-                  onSubmit={handleAddNewTransaction}
-                  className="space-y-4 text-xs"
-                >
-                  {/* Amount Value */}
-                  <div className="space-y-1">
-                    <label className="font-bold text-slate-400 uppercase tracking-widest text-[9px] block">
-                      Amount ($)
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={0.01}
-                      step="any"
-                      placeholder="0.00"
-                      value={txAmount}
-                      onChange={(e) => setTxAmount(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-850 rounded text-sm text-white font-mono focus:border-rose-400 font-medium outline-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    {/* Choose Transaction Type */}
+                  <form
+                    onSubmit={handleAddNewTransaction}
+                    className="space-y-4 text-xs"
+                  >
+                    {/* Amount Value */}
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-400 uppercase tracking-widest text-[9px] block">
-                        Type
+                      <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                        Amount ($)
                       </label>
-                      <select
-                        value={txType}
-                        onChange={(e) =>
-                          setTxType(e.target.value as "profit" | "expense")
-                        }
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-850 rounded font-medium text-white focus:border-rose-400 outline-none [&>option]:bg-slate-950 [&>option]:text-white"
-                      >
-                        <option value="expense">Expense</option>
-                        <option value="profit">Profit</option>
-                      </select>
+                      <input
+                        type="number"
+                        required
+                        min={0.01}
+                        step="any"
+                        placeholder="0.00"
+                        value={txAmount}
+                        onChange={(e) => setTxAmount(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded text-sm text-slate-900 font-mono focus:border-brand-400 font-medium outline-none"
+                      />
                     </div>
 
-                    {/* Choose Recurrence */}
-                    <div className="space-y-1">
-                      <label className="font-bold text-slate-400 uppercase tracking-widest text-[9px] block">
-                        Recurrence
-                      </label>
-                      <select
-                        value={txRecurrence}
-                        onChange={(e) => setTxRecurrence(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-850 rounded font-medium text-white focus:border-rose-400 outline-none [&>option]:bg-slate-950 [&>option]:text-white"
-                      >
-                        <option value="one-time">One-time</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="bi-weekly">Bi-weekly</option>
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                        <option value="custom-weeks">X Weeks Interval</option>
-                      </select>
-                    </div>
-                  </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Choose Transaction Type */}
+                      <div className="space-y-1">
+                        <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                          Type
+                        </label>
+                        <select
+                          value={txType}
+                          onChange={(e) =>
+                            setTxType(e.target.value as "profit" | "expense")
+                          }
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded font-medium text-slate-900 focus:border-brand-400 outline-none [&>option]:bg-slate-50 [&>option]:text-slate-900"
+                        >
+                          <option value="expense">Expense</option>
+                          <option value="profit">Profit</option>
+                        </select>
+                      </div>
 
-                  {/* Progressive Recurrence Parameters Dashboard */}
-                  {txRecurrence !== "one-time" && (
-                    <div className="grid grid-cols-2 gap-3 bg-[#20251c] border border-slate-850 p-2.5 rounded-lg animate-fadeIn text-[10px]">
-                      {txRecurrence === "custom-weeks" ? (
+                      {/* Choose Recurrence */}
+                      <div className="space-y-1">
+                        <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                          Recurrence
+                        </label>
+                        <select
+                          value={txRecurrence}
+                          onChange={(e) => setTxRecurrence(e.target.value)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded font-medium text-slate-900 focus:border-brand-400 outline-none [&>option]:bg-slate-50 [&>option]:text-slate-900"
+                        >
+                          <option value="one-time">One-time</option>
+                          <option value="weekly">Weekly</option>
+                          <option value="bi-weekly">Bi-weekly</option>
+                          <option value="monthly">Monthly</option>
+                          <option value="yearly">Yearly</option>
+                          <option value="custom-weeks">X Weeks Interval</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Progressive Recurrence Parameters Dashboard */}
+                    {txRecurrence !== "one-time" && (
+                      <div className="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 p-2.5 rounded-lg animate-fadeIn text-xs">
+                        {txRecurrence === "custom-weeks" ? (
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                              Weeks (X)
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={52}
+                              required
+                              value={txCustomWeeks}
+                              onChange={(e) => setTxCustomWeeks(e.target.value)}
+                              className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded font-mono text-slate-900 text-xs outline-none focus:border-brand-400"
+                              placeholder="e.g. 3"
+                            />
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                              Frequency Rules
+                            </label>
+                            <div className="px-2 py-1.5 bg-white border border-slate-200 text-slate-700 rounded font-bold font-mono text-xs uppercase tracking-wider text-center">
+                              {txRecurrence === "weekly"
+                                ? "Every 1 Week"
+                                : txRecurrence === "bi-weekly"
+                                  ? "Every 2 Weeks"
+                                  : txRecurrence === "monthly"
+                                    ? "Every Month"
+                                    : "Every Year"}
+                            </div>
+                          </div>
+                        )}
+
                         <div className="space-y-1">
-                          <label className="font-bold text-slate-400 uppercase tracking-widest text-[8px] block">
-                            Weeks (X)
+                          <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                            Occurrences
                           </label>
                           <input
                             type="number"
                             min={1}
-                            max={52}
+                            max={100}
                             required
-                            value={txCustomWeeks}
-                            onChange={(e) => setTxCustomWeeks(e.target.value)}
-                            className="w-full px-2 py-1.5 bg-slate-950 border border-slate-850 rounded font-mono text-white text-xs outline-none focus:border-rose-400"
-                            placeholder="e.g. 3"
+                            value={txOccurrencesCount}
+                            onChange={(e) =>
+                              setTxOccurrencesCount(e.target.value)
+                            }
+                            className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded font-mono text-slate-900 text-xs outline-none focus:border-brand-400"
+                            placeholder="e.g. 12"
                           />
                         </div>
-                      ) : (
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-400 uppercase tracking-widest text-[8px] block">
-                            Frequency Rules
-                          </label>
-                          <div className="px-2 py-1.5 bg-slate-900 border border-slate-800 text-slate-300 rounded font-bold font-mono text-[9px] uppercase tracking-wider text-center">
-                            {txRecurrence === "weekly"
-                              ? "Every 1 Week"
-                              : txRecurrence === "bi-weekly"
-                                ? "Every 2 Weeks"
-                                : txRecurrence === "monthly"
-                                  ? "Every Month"
-                                  : "Every Year"}
+                      </div>
+                    )}
+
+                    {/* Description Box */}
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-600 uppercase tracking-widest text-xs block">
+                        Description
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={40}
+                        placeholder="e.g. Weekly Groceries, Apple Store..."
+                        value={txDescription}
+                        onChange={(e) => setTxDescription(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded font-mono text-slate-900 focus:border-brand-400 outline-none"
+                      />
+                    </div>
+
+                    {/* Dynamic Naive Bayes Classifier Feedback panel */}
+                    {txDescription.trim().length >= 2 && (
+                      <div
+                        id="ai-categorization-panel"
+                        className="bg-white/65 border border-slate-200/85 rounded-lg p-3 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between text-slate-600 pb-1.5 border-b border-dashed border-slate-200">
+                          <span className="font-bold uppercase tracking-wider text-xs flex items-center gap-1 text-indigo-700">
+                            <Sparkles className="w-3 h-3 animate-pulse text-indigo-700" />{" "}
+                            Automated Pipeline
+                          </span>
+                          <span className="font-mono bg-indigo-50 border border-indigo-200 text-indigo-700 px-1.5 py-0.5 rounded font-bold text-xs">
+                            {Math.round(txClassification.confidence * 100)}%
+                            Probability
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-slate-600 text-xs uppercase tracking-wider">
+                              Classification
+                            </p>
+                            <p className="text-xs font-bold text-slate-800 flex items-center gap-1 mt-0.5">
+                              <Tag className="w-3 h-3 text-indigo-700" />
+                              <span>{txClassification.category}</span>
+                            </p>
+                          </div>
+
+                          {/* Interactive dynamic relocation action */}
+                          {activeBudgetFilter &&
+                            activeBudgetFilter.toLowerCase().trim() !==
+                              txClassification.category
+                                .toLowerCase()
+                                .trim() && (
+                              <div className="text-right">
+                                {budgets[txClassification.category] ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveBudgetFilter(
+                                        txClassification.category,
+                                      );
+                                      triggerToast(
+                                        `Switched workspace compartment to '${txClassification.category}'`,
+                                        "info",
+                                      );
+                                    }}
+                                    className="py-1 px-2.5 bg-indigo-50 hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 rounded transition-all cursor-pointer text-xs"
+                                  >
+                                    Switch Category &rarr;
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const fresh: Budget = {
+                                        name: txClassification.category,
+                                        balance: 0,
+                                        created: new Date()
+                                          .toISOString()
+                                          .slice(0, 19)
+                                          .replace("T", " "),
+                                      };
+                                      void workspace.edit((current) =>
+                                        createBudget(
+                                          current,
+                                          txClassification.category,
+                                          0,
+                                        ),
+                                      );
+                                      setActiveBudgetFilter(
+                                        txClassification.category,
+                                      );
+                                      triggerToast(
+                                        `Auto-created category & switched workspace to '${txClassification.category}'`,
+                                        "success",
+                                      );
+                                    }}
+                                    className="py-1 px-2 bg-red-50 hover:bg-red-100 text-red-700 font-bold border border-red-200 rounded transition-all cursor-pointer text-xs"
+                                  >
+                                    Create &amp; Switch &rarr;
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                        </div>
+
+                        {/* Probabilities micro-distribution */}
+                        <div className="space-y-1 pt-1.5 border-t border-slate-200">
+                          <p className="text-xs text-slate-600 uppercase font-black tracking-wiest">
+                            Estimated Bayes Likelihood Space:
+                          </p>
+                          <div className="grid grid-cols-2 gap-x-2 gap-y-1 font-mono text-xs text-slate-700">
+                            {txClassification.allProbabilities
+                              .slice(0, 4)
+                              .map((p, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex justify-between items-center bg-slate-50 py-0.5 px-1.5 rounded border border-slate-200/60 font-sans"
+                                >
+                                  <span className="truncate max-w-[65px] font-medium">
+                                    {p.category}
+                                  </span>
+                                  <span className="text-indigo-700 font-bold">
+                                    {(p.probability * 100).toFixed(0)}%
+                                  </span>
+                                </div>
+                              ))}
                           </div>
                         </div>
-                      )}
-
-                      <div className="space-y-1">
-                        <label className="font-bold text-slate-400 uppercase tracking-widest text-[8px] block">
-                          Occurrences
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={100}
-                          required
-                          value={txOccurrencesCount}
-                          onChange={(e) =>
-                            setTxOccurrencesCount(e.target.value)
-                          }
-                          className="w-full px-2 py-1.5 bg-slate-950 border border-slate-850 rounded font-mono text-white text-xs outline-none focus:border-rose-400"
-                          placeholder="e.g. 12"
-                        />
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Description Box */}
-                  <div className="space-y-1">
-                    <label className="font-bold text-slate-400 uppercase tracking-widest text-[9px] block">
-                      Description
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={40}
-                      placeholder="e.g. Weekly Groceries, Apple Store..."
-                      value={txDescription}
-                      onChange={(e) => setTxDescription(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-850 rounded font-mono text-white focus:border-rose-400 outline-none"
-                    />
-                  </div>
-
-                  {/* Dynamic Naive Bayes Classifier Feedback panel */}
-                  {txDescription.trim().length >= 2 && (
-                    <div
-                      id="ai-categorization-panel"
-                      className="bg-slate-900/65 border border-slate-800/85 rounded-lg p-3 space-y-2 text-[10px]"
+                    <button
+                      type="submit"
+                      className="w-full py-3 bg-brand-700 hover:bg-brand-650 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors text-center cursor-pointer mt-2 block shadow-sm"
                     >
-                      <div className="flex items-center justify-between text-slate-400 pb-1.5 border-b border-dashed border-slate-800">
-                        <span className="font-bold uppercase tracking-wider text-[8px] flex items-center gap-1 text-indigo-400">
-                          <Sparkles className="w-3 h-3 animate-pulse text-indigo-400" />{" "}
-                          Automated Pipeline
-                        </span>
-                        <span className="font-mono bg-indigo-950/40 border border-indigo-900/30 text-indigo-300 px-1.5 py-0.5 rounded font-bold text-[8.5px]">
-                          {Math.round(txClassification.confidence * 100)}%
-                          Probability
-                        </span>
-                      </div>
+                      Confirm Transaction
+                    </button>
+                  </form>
+                </div>
 
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-slate-400 text-[8.5px] uppercase tracking-wider">
-                            Classification
-                          </p>
-                          <p className="text-[11.5px] font-bold text-slate-100 flex items-center gap-1 mt-0.5">
-                            <Tag className="w-3 h-3 text-indigo-400" />
-                            <span>{txClassification.category}</span>
-                          </p>
-                        </div>
-
-                        {/* Interactive dynamic relocation action */}
-                        {activeBudgetFilter &&
-                          activeBudgetFilter.toLowerCase().trim() !==
-                            txClassification.category.toLowerCase().trim() && (
-                            <div className="text-right">
-                              {budgets[txClassification.category] ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveBudgetFilter(
-                                      txClassification.category,
-                                    );
-                                    triggerToast(
-                                      `Switched workspace compartment to '${txClassification.category}'`,
-                                      "info",
-                                    );
-                                  }}
-                                  className="py-1 px-2.5 bg-indigo-950/50 hover:bg-indigo-900/50 text-indigo-300 font-bold border border-indigo-900/50 rounded transition-all cursor-pointer text-[9px]"
-                                >
-                                  Switch Category &rarr;
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const fresh: Budget = {
-                                      name: txClassification.category,
-                                      balance: 0,
-                                      created: new Date()
-                                        .toISOString()
-                                        .slice(0, 19)
-                                        .replace("T", " "),
-                                    };
-                                    void workspace.edit((current) =>
-                                      createBudget(
-                                        current,
-                                        txClassification.category,
-                                        0,
-                                      ),
-                                    );
-                                    setActiveBudgetFilter(
-                                      txClassification.category,
-                                    );
-                                    triggerToast(
-                                      `Auto-created category & switched workspace to '${txClassification.category}'`,
-                                      "success",
-                                    );
-                                  }}
-                                  className="py-1 px-2 bg-rose-950/40 hover:bg-rose-900/40 text-rose-450 font-bold border border-rose-900/40 rounded transition-all cursor-pointer text-[9px]"
-                                >
-                                  Create &amp; Switch &rarr;
-                                </button>
-                              )}
-                            </div>
-                          )}
-                      </div>
-
-                      {/* Probabilities micro-distribution */}
-                      <div className="space-y-1 pt-1.5 border-t border-slate-800">
-                        <p className="text-[8px] text-slate-400 uppercase font-black tracking-wiest">
-                          Estimated Bayes Likelihood Space:
-                        </p>
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 font-mono text-[8.5px] text-slate-300">
-                          {txClassification.allProbabilities
-                            .slice(0, 4)
-                            .map((p, idx) => (
-                              <div
-                                key={idx}
-                                className="flex justify-between items-center bg-slate-950 py-0.5 px-1.5 rounded border border-slate-850/60 font-sans"
-                              >
-                                <span className="truncate max-w-[65px] font-medium">
-                                  {p.category}
-                                </span>
-                                <span className="text-indigo-400 font-bold">
-                                  {(p.probability * 100).toFixed(0)}%
-                                </span>
-                              </div>
-                            ))}
-                        </div>
-                      </div>
+                {/* Interactive filtered activity table sheet segment */}
+                <div className="lg:col-span-2">
+                  <RecentActivity
+                    transactions={transactions}
+                    mode="budget-view"
+                    selectedBudgetFilter={activeBudgetFilter}
+                    onDeleteTransactions={handleDeleteTransactionsBatch}
+                    onImportTransactions={handleImportTransactionsBatch}
+                    existingBudgetNames={Object.keys(budgets)}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            // Tab 1: Primary Dashboard workspace (Screenshot 1)
+            <div className="space-y-8 max-w-7xl mx-auto">
+              <div
+                id="dashboard-statistics"
+                className="grid grid-cols-1 md:grid-cols-3 gap-4"
+              >
+                <div className="metric-card metric-card--primary">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="metric-label">Total balance</p>
+                      <h3 className="metric-value mt-2">
+                        {formatCurrency(totalLiquidity)}
+                      </h3>
                     </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 bg-rose-700 hover:bg-rose-650 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors text-center cursor-pointer mt-2 block shadow-sm"
-                  >
-                    Confirm Transaction
-                  </button>
-                </form>
-              </div>
-
-              {/* Interactive filtered activity table sheet segment */}
-              <div className="lg:col-span-2">
-                <RecentActivity
-                  transactions={transactions}
-                  mode="budget-view"
-                  selectedBudgetFilter={activeBudgetFilter}
-                  onDeleteTransactions={handleDeleteTransactionsBatch}
-                  onImportTransactions={handleImportTransactionsBatch}
-                  existingBudgetNames={Object.keys(budgets)}
-                />
-              </div>
-            </div>
-          </div>
-        ) : (
-          // Tab 1: Primary Dashboard workspace (Screenshot 1)
-          <div className="space-y-8 max-w-7xl mx-auto">
-            {/* Top Statistics Cards row */}
-            <div
-              id="dashboard-statistics"
-              className="grid grid-cols-1 md:grid-cols-3 gap-6"
-            >
-              {/* Total Liquidity */}
-              <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 shadow-sm border-l-4 border-l-rose-500 flex flex-col justify-between h-40">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block font-sans">
-                      Total Liquidity
-                    </span>
-                    <h3 className="text-3xl font-black font-mono tracking-tight text-slate-705 mt-2">
-                      {formatCurrency(totalLiquidity)}
-                    </h3>
+                    <div className="metric-icon">
+                      <Wallet size={20} aria-hidden="true" />
+                    </div>
                   </div>
-                  <div className="p-3 bg-rose-500/10 text-rose-450 rounded border border-rose-500/20">
-                    <Wallet className="w-5.5 h-5.5" />
-                  </div>
+                  <p className="metric-note">
+                    Across {Object.keys(budgets).length}{" "}
+                    {Object.keys(budgets).length === 1 ? "budget" : "budgets"} ·
+                    posted funds
+                  </p>
                 </div>
-                <div
-                  className={`flex items-center gap-1.5 text-xs font-bold mt-2 font-sans ${
-                    !liquidityComparison.hasHistory
-                      ? "text-slate-500"
-                      : liquidityComparison.isIncrease
-                        ? "text-emerald-500"
-                        : "text-rose-500"
-                  }`}
-                >
-                  {liquidityComparison.hasHistory ? (
-                    liquidityComparison.isIncrease ? (
-                      <ArrowUpRight className="w-4 h-4" />
-                    ) : (
-                      <TrendingDown className="w-4 h-4" />
-                    )
-                  ) : (
-                    <Info className="w-4 h-4" />
-                  )}
-                  <span>{liquidityComparison.text}</span>
+                <div className="metric-card">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="metric-label">Monthly income</p>
+                      <h3 className="metric-value mt-2">
+                        {formatCurrency(monthlyTotals.income)}
+                      </h3>
+                    </div>
+                    <div className="metric-icon bg-brand-50 text-brand-700">
+                      <TrendingUp size={20} aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="metric-note">Posted income this month</p>
+                </div>
+                <div className="metric-card">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="metric-label">Monthly spending</p>
+                      <h3 className="metric-value mt-2">
+                        {formatCurrency(monthlyTotals.spending)}
+                      </h3>
+                    </div>
+                    <div className="metric-icon bg-red-50 text-red-700">
+                      <TrendingDown size={20} aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="metric-note">Posted expenses this month</p>
                 </div>
               </div>
 
-              {/* Monthly Spend tracker */}
-              <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 shadow-sm border-l-4 border-l-[#e29a7a] flex flex-col justify-between h-40">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block font-sans">
-                      Monthly Spend
-                    </span>
-                    <h3 className="text-3xl font-black font-mono tracking-tight text-slate-705 mt-2">
-                      {formatCurrency(monthlySpendTotal)}
-                    </h3>
-                  </div>
-                  <div className="p-3 bg-red-500/10 text-[#e29a7a] rounded border border-red-500/20">
-                    <TrendingDown className="w-5.5 h-5.5" />
-                  </div>
-                </div>
-                {/* Red status progress bar mirroring mockup */}
-                <div className="mt-2 text-xs">
-                  <span className="text-[10px] text-slate-400 block mt-1.5 font-sans">
-                    Posted expenses this month
-                  </span>
-                </div>
-              </div>
-
-              {/* Quick Actions Panel from Screenshot 1 */}
-              <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 shadow-sm space-y-2.5 h-40 flex flex-col justify-center">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                  Quick Actions
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => setShowQuickCreate(true)}
-                    className="py-2.5 px-3 bg-slate-805 hover:bg-slate-800 text-rose-455 hover:text-white border border-slate-700/40 font-bold text-[10.5px] uppercase tracking-wider rounded transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    Create Budget
-                  </button>
-                  <button
-                    onClick={() => {
-                      const list = Object.keys(budgets);
-                      if (list.length === 0) {
-                        triggerToast(
-                          "Please create a budget first!",
-                          "warning",
-                        );
-                        return;
-                      }
-                      setOldRenameSelect(list[0]);
-                      setShowQuickRename(true);
-                    }}
-                    className="py-2.5 px-3 bg-slate-805 hover:bg-slate-800 text-rose-455 hover:text-white border border-slate-700/40 font-bold text-[10.5px] uppercase tracking-wider rounded transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    Rename Budget
-                  </button>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={handleArchiveOldFunds}
-                  className="w-full py-2 bg-slate-855 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800/80 font-bold text-[10px] uppercase tracking-wider rounded transition-colors flex items-center justify-center gap-1"
-                >
-                  Archive Old Funds
-                </button>
-              </div>
-            </div>
-
-            {/* Active Budgets lists mapping */}
-            <ActiveBudgets
-              budgets={budgets}
-              transactions={transactions}
-              onManageBudget={(name) => {
-                setActiveBudgetFilter(name);
-              }}
-              onCreateBudget={() => setShowQuickCreate(true)}
-              onShowToast={triggerToast}
-            />
-
-            {/* Statistical Outliers & Anomaly Alerts Hub */}
-            <div className="my-2">
-              <AnomalyAlerts transactions={transactions} />
-            </div>
-
-            {/* Split layout: Projection Insights (Left) & Compact Recent Activity (Right) */}
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-stretch">
-              {/* Projection Card */}
-              <div className="lg:col-span-3 flex flex-col justify-between">
-                <ProjectionInsights
-                  totalLiquidity={totalLiquidity}
-                  onRunCalculator={() => {
-                    setCurrentTab("calculator");
+                  onClick={() => {
+                    const list = Object.keys(budgets);
+                    if (!list.length) {
+                      triggerToast("Please create a budget first!", "warning");
+                      return;
+                    }
+                    setOldRenameSelect(list[0]);
+                    setShowQuickRename(true);
                   }}
-                />
-              </div>
-
-              {/* Brief dashboard recent log feed card */}
-              <div className="lg:col-span-2">
-                <RecentActivity mode="dashboard" transactions={transactions} />
-              </div>
-            </div>
-
-            {/* Advisor Tip of the week panel */}
-            <div
-              id="alert-advisor-tip"
-              className="bg-blue-950/30 border border-blue-900/60 rounded-xl p-5 flex items-start gap-4"
-            >
-              <span className="p-2 bg-blue-900/30 rounded-lg border border-blue-800/40 text-blue-400 shrink-0 mt-0.5">
-                <Users className="w-5 h-5 animate-pulse" />
-              </span>
-              <div className="space-y-1">
-                <h5 className="font-bold text-xs text-blue-400 uppercase tracking-widest text-[10px]">
-                  Advisor Tip
-                </h5>
-                <p className="text-xs text-slate-300 font-sans leading-relaxed">
-                  {advisorTip.text}
-                </p>
-                <button
-                  onClick={advisorTip.onClick}
-                  className="text-xs font-bold text-blue-400 hover:text-blue-300 hover:underline block pt-1.5 cursor-pointer shadow-none bg-transparent hover:bg-transparent border-0 p-0"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  {advisorTip.actionLabel} &rarr;
+                  Rename Budget
                 </button>
               </div>
+
+              <OverspendingAlerts
+                key={JSON.stringify([
+                  userEmail || "guest",
+                  roomId || "personal",
+                ])}
+                scope={JSON.stringify([
+                  userEmail || "guest",
+                  roomId || "personal",
+                ])}
+                ledger={workspace.ledger}
+                onReview={(name) => {
+                  setCurrentTab("budgets");
+                  setActiveBudgetFilter(name);
+                }}
+              />
+              {/* Active Budgets lists mapping */}
+              <ActiveBudgets
+                budgets={budgets}
+                transactions={transactions}
+                onManageBudget={(name) => {
+                  setActiveBudgetFilter(name);
+                }}
+                onCreateBudget={() => setShowQuickCreate(true)}
+                onViewAll={() => {
+                  setCurrentTab("budgets");
+                  setActiveBudgetFilter(null);
+                }}
+              />
+
+              {/* Statistical Outliers & Anomaly Alerts Hub */}
+              <div className="my-2">
+                <AnomalyAlerts transactions={transactions} />
+              </div>
+
+              {/* Split layout: Projection Insights (Left) & Compact Recent Activity (Right) */}
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-stretch">
+                {/* Projection Card */}
+                <div className="lg:col-span-3 flex flex-col justify-between">
+                  <ProjectionInsights
+                    totalLiquidity={totalLiquidity}
+                    onRunCalculator={() => {
+                      setCurrentTab("calculator");
+                    }}
+                  />
+                </div>
+
+                {/* Brief dashboard recent log feed card */}
+                <div className="lg:col-span-2">
+                  <RecentActivity
+                    mode="dashboard"
+                    transactions={transactions}
+                  />
+                </div>
+              </div>
+
+              {/* Advisor tip is only useful after creating a budget. */}
+              {Object.keys(budgets).length > 0 && (
+                <div
+                  id="alert-advisor-tip"
+                  className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex items-start gap-4"
+                >
+                  <span className="p-2 bg-blue-50 rounded-lg border border-blue-200 text-blue-700 shrink-0 mt-0.5">
+                    <Users className="w-5 h-5 animate-pulse" />
+                  </span>
+                  <div className="space-y-1">
+                    <h5 className="font-bold text-xs text-blue-700 uppercase tracking-widest text-xs">
+                      Advisor Tip
+                    </h5>
+                    <p className="text-xs text-slate-700 font-sans leading-relaxed">
+                      {advisorTip.text}
+                    </p>
+                    <button
+                      onClick={advisorTip.onClick}
+                      className="text-xs font-bold text-blue-700 hover:text-blue-700 hover:underline block pt-1.5 cursor-pointer shadow-none bg-transparent hover:bg-transparent border-0 p-0"
+                    >
+                      {advisorTip.actionLabel} &rarr;
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
         </div>
       </main>
 
       {/* Quick Create Budget Modal Overlay */}
       {showQuickCreate && (
-        <div className="fixed inset-0 z-50 bg-[#10140f]/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 max-w-sm w-full p-6 rounded-xl border border-slate-800 shadow-2xl space-y-4 font-sans text-xs">
-            <h4 className="font-bold text-base text-white leading-snug">
-              Create Structural Budget
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white max-w-sm w-full p-6 rounded-xl border border-slate-200 shadow-2xl space-y-4 font-sans text-xs">
+            <h4 className="font-bold text-base text-slate-900 leading-snug">
+              Create a budget
             </h4>
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="font-bold text-slate-400">Budget Name</label>
+                <label className="font-bold text-slate-600">Budget Name</label>
                 <input
                   type="text"
                   placeholder="e.g. Savings Bucket"
                   value={newNameInput}
                   onChange={(e) => setNewNameInput(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-400 transition-colors font-bold font-sans"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-400 transition-colors font-bold font-sans"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-400">
+                <label className="font-bold text-slate-600">
                   Starting Balance ($)
                 </label>
                 <input
@@ -1520,20 +1503,20 @@ export default function App() {
                   placeholder="0.00"
                   value={newBalanceInput}
                   onChange={(e) => setNewBalanceInput(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-400 transition-colors"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-400 transition-colors"
                 />
               </div>
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 onClick={() => setShowQuickCreate(false)}
-                className="px-3 py-2 bg-slate-850 hover:bg-slate-800 border border-slate-800 text-slate-350 hover:text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded font-bold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateNewBudget}
-                className="px-5 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 bg-brand-700 hover:bg-brand-600 text-white rounded font-bold cursor-pointer transition-colors"
               >
                 Confirm
               </button>
@@ -1544,26 +1527,26 @@ export default function App() {
 
       {/* Quick Rename Budget Modal Overlay */}
       {showQuickRename && (
-        <div className="fixed inset-0 z-50 bg-[#10140f]/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 max-w-sm w-full p-6 rounded-xl border border-slate-800 shadow-2xl space-y-4 font-sans text-xs">
-            <h4 className="font-bold text-base text-white leading-snug">
-              Rename Structural Budget
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white max-w-sm w-full p-6 rounded-xl border border-slate-200 shadow-2xl space-y-4 font-sans text-xs">
+            <h4 className="font-bold text-base text-slate-900 leading-snug">
+              Rename a budget
             </h4>
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="font-bold text-slate-400">
+                <label className="font-bold text-slate-600">
                   Select Budget
                 </label>
                 <select
                   value={oldRenameSelect}
                   onChange={(e) => setOldRenameSelect(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-xs text-white outline-none focus:border-rose-400 cursor-pointer font-sans"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded text-xs text-slate-900 outline-none focus:border-brand-400 cursor-pointer font-sans"
                 >
                   {Object.keys(budgets).map((name) => (
                     <option
                       key={name}
                       value={name}
-                      className="bg-slate-950 text-white"
+                      className="bg-slate-50 text-slate-900"
                     >
                       {name}
                     </option>
@@ -1571,7 +1554,7 @@ export default function App() {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-400">
+                <label className="font-bold text-slate-600">
                   New Target Name
                 </label>
                 <input
@@ -1579,20 +1562,20 @@ export default function App() {
                   placeholder="e.g. Swiss Alps Expedition"
                   value={newNameSelect}
                   onChange={(e) => setNewNameSelect(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-400 transition-colors"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-400 transition-colors"
                 />
               </div>
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 onClick={() => setShowQuickRename(false)}
-                className="px-3 py-2 bg-slate-850 hover:bg-slate-800 border border-slate-800 text-slate-350 hover:text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded font-bold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleRenameBudget}
-                className="px-5 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 bg-brand-700 hover:bg-brand-600 text-white rounded font-bold cursor-pointer transition-colors"
               >
                 Confirm Rename
               </button>
@@ -1618,18 +1601,18 @@ export default function App() {
 
       {/* Custom Budget Elimination Modal overlay */}
       {budgetToDelete && (
-        <div className="fixed inset-0 z-50 bg-[#10140f]/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 max-w-sm w-full p-6 rounded-xl border border-slate-800 shadow-2xl space-y-4 font-sans text-xs">
-            <h4 className="font-bold text-base text-white leading-snug">
-              Confirm Budget Elimination
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white max-w-sm w-full p-6 rounded-xl border border-slate-200 shadow-2xl space-y-4 font-sans text-xs">
+            <h4 className="font-bold text-base text-slate-900 leading-snug">
+              Delete budget?
             </h4>
             <div className="space-y-2">
-              <p className="text-slate-300 font-sans">
+              <p className="text-slate-700 font-sans">
                 Are you sure you want to delete budget{" "}
-                <strong className="text-rose-400">'{budgetToDelete}'</strong>{" "}
-                and all associated transaction history entries?
+                <strong className="text-red-700">'{budgetToDelete}'</strong> and
+                all associated transaction history entries?
               </p>
-              <p className="text-[11px] text-amber-500 font-bold bg-amber-500/10 border border-amber-500/20 rounded p-2.5 font-sans">
+              <p className="text-xs text-amber-700 font-bold bg-amber-500/10 border border-amber-500/20 rounded p-2.5 font-sans">
                 ⚠ Note: This action is fully undoable using the system's live
                 memory stack (Cmd/Ctrl + Z), but will clear active calculations
                 immediately.
@@ -1638,13 +1621,13 @@ export default function App() {
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 onClick={() => setBudgetToDelete(null)}
-                className="px-3 py-2 bg-slate-850 hover:bg-slate-800 border border-slate-800 text-slate-350 hover:text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded font-bold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={() => performDeleteBudget(budgetToDelete)}
-                className="px-5 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 bg-red-700 hover:bg-red-800 text-white rounded font-bold cursor-pointer transition-colors"
               >
                 Confirm Delete
               </button>
@@ -1655,18 +1638,18 @@ export default function App() {
 
       {/* Custom Balance adjustment / Reset Modal overlay */}
       {budgetToReset && (
-        <div className="fixed inset-0 z-50 bg-[#10140f]/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 max-w-sm w-full p-6 rounded-xl border border-slate-800 shadow-2xl space-y-4 font-sans text-xs">
-            <h4 className="font-bold text-base text-white leading-snug">
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white max-w-sm w-full p-6 rounded-xl border border-slate-200 shadow-2xl space-y-4 font-sans text-xs">
+            <h4 className="font-bold text-base text-slate-900 leading-snug">
               Reset Budget Balance
             </h4>
             <div className="space-y-3">
-              <p className="text-slate-300 font-sans">
+              <p className="text-slate-700 font-sans">
                 Adjust ledger settings for starting capsule balance of{" "}
-                <strong className="text-rose-400">'{budgetToReset}'</strong>.
+                <strong className="text-brand-700">'{budgetToReset}'</strong>.
               </p>
               <div className="space-y-1">
-                <label className="font-bold text-slate-400">
+                <label className="font-bold text-slate-600">
                   New Target Balance ($)
                 </label>
                 <input
@@ -1675,7 +1658,7 @@ export default function App() {
                   placeholder="0.00"
                   value={resetBalanceAmountInput}
                   onChange={(e) => setResetBalanceAmountInput(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-white rounded text-xs outline-none focus:border-rose-400 transition-colors font-bold font-sans"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-900 rounded text-xs outline-none focus:border-brand-400 transition-colors font-bold font-sans"
                 />
               </div>
             </div>
@@ -1685,7 +1668,7 @@ export default function App() {
                   setBudgetToReset(null);
                   setResetBalanceAmountInput("");
                 }}
-                className="px-3 py-2 bg-slate-850 hover:bg-slate-800 border border-slate-800 text-slate-350 hover:text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded font-bold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -1701,7 +1684,7 @@ export default function App() {
                   }
                   performResetBalance(budgetToReset, val);
                 }}
-                className="px-5 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 bg-brand-700 hover:bg-brand-600 text-white rounded font-bold cursor-pointer transition-colors"
               >
                 Update Balance
               </button>
