@@ -65,3 +65,9 @@ Forecasts are experimental, not validated predictions. JSON export is a complete
 ### Phase 6 — Light-first interface
 
 See [Phase 6 interface redesign and Mac acceptance checks](docs/PHASE_6_UI.md).
+
+### AI advisory foundation
+
+See the [updated AI advisory scope and acceptance gates](docs/AI_ADVISORY_SCOPE.md). Cash Diet's revised goal is a read-only, visual-first assistant using consented bank data, text and voice prompts, and hypothetical financial forecasts. The initial scenario comparison is an isolated calculation; Plaid, AI, and the chart UI are not yet connected. No bank operations or automatic money movement are in scope.
+
+Run the isolated scenario tests with `node --import tsx --test tests/advisoryScenario.test.ts` after installing dependencies. Run the normal application checks before integration.
