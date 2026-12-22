@@ -56,3 +56,44 @@ export function monthlyCashflow(
     netCents: incomeCents - spendingCents,
   };
 }
+
+// Monday-start calendar week, with daily buckets through the ledger's current day.
+export function weeklyCashflow(
+  transactions: Transaction[],
+  timeZone: string,
+  now = new Date(),
+) {
+  const day = todayIn(timeZone, now);
+  const end = new Date(day + "T00:00:00Z");
+  const start = new Date(end);
+  start.setUTCDate(end.getUTCDate() - ((end.getUTCDay() + 6) % 7));
+  const dates: string[] = [];
+  for (const d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  const periods: CashflowPeriod[] = dates.map((date) => ({
+    label: new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      timeZone: "UTC",
+    }).format(new Date(date + "T00:00:00Z")),
+    incomeCents: 0,
+    spendingCents: 0,
+  }));
+  for (const tx of transactions) {
+    const date = dateOnly(tx.date);
+    const index = dates.indexOf(date);
+    if (index < 0 || !isPosted(tx, day)) continue;
+    periods[index][tx.type === "profit" ? "incomeCents" : "spendingCents"] +=
+      cents(tx.amount);
+  }
+  const incomeCents = periods.reduce((sum, p) => sum + p.incomeCents, 0);
+  const spendingCents = periods.reduce((sum, p) => sum + p.spendingCents, 0);
+  return {
+    day,
+    start: dates[0],
+    periods,
+    incomeCents,
+    spendingCents,
+    netCents: incomeCents - spendingCents,
+  };
+}

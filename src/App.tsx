@@ -32,8 +32,10 @@ import { formatCurrency, generateScheduleDates } from "./utils";
 import Sidebar from "./components/Sidebar";
 import ActiveBudgets from "./components/ActiveBudgets";
 import DashboardOverview from "./components/DashboardOverview";
-import { monthlyCashflow } from "./domain/cashflow";
+import { monthlyCashflow, weeklyCashflow } from "./domain/cashflow";
 import AnomalyAlerts from "./components/AnomalyAlerts";
+import { useSpendingPreferences } from "./hooks/useSpendingPreferences";
+import { spendingStatus } from "./domain/overspending";
 import OverspendingAlerts from "./components/OverspendingAlerts";
 import ProjectionInsights from "./components/ProjectionInsights";
 import RecentActivity from "./components/RecentActivity";
@@ -65,6 +67,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!apiAvailable);
   const [isGuestMode, setIsGuestMode] = useState(false);
   const [currentTab, setCurrentTab] = useState("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeBudgetFilter, setActiveBudgetFilter] = useState<string | null>(
     null,
   );
@@ -86,6 +89,11 @@ export default function App() {
   );
   const { budgets, transactions, bills: dueBills } = workspace.ledger;
   const roomId = workspace.roomId;
+  const spendingScope = JSON.stringify([
+    userEmail || "guest",
+    roomId || "personal",
+  ]);
+  const { prefs: spendingPrefs } = useSpendingPreferences(spendingScope);
   const paidBills: string[] = [];
   const activeUsers: Collaborator[] = [];
   const roomDetails = roomId
@@ -371,10 +379,25 @@ export default function App() {
   }, [budgets]);
 
   // The chart and headline values share the same timezone-aware posted totals.
-  const dashboardDay = todayIn(workspace.ledger.timeZone);
+  const [dashboardNow, setDashboardNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setDashboardNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const dashboardDay = todayIn(workspace.ledger.timeZone, dashboardNow);
   const cashflow = useMemo(
-    () => monthlyCashflow(transactions, workspace.ledger.timeZone),
+    () =>
+      monthlyCashflow(transactions, workspace.ledger.timeZone, dashboardNow),
     [transactions, workspace.ledger.timeZone, dashboardDay],
+  );
+
+  const weekly = useMemo(
+    () => weeklyCashflow(transactions, workspace.ledger.timeZone, dashboardNow),
+    [transactions, workspace.ledger.timeZone, dashboardDay],
+  );
+  const spendingStates = useMemo(
+    () => spendingStatus(workspace.ledger, spendingPrefs.rules, dashboardNow),
+    [workspace.ledger, spendingPrefs.rules, dashboardDay],
   );
 
   // --- DYNAMIC ADVISOR TIPS BASED ON REGISTERED BUDGETS ---
@@ -544,10 +567,13 @@ export default function App() {
   return (
     <div
       id="application-container"
+      data-sidebar-collapsed={sidebarCollapsed}
       className="min-h-screen text-slate-900 font-sans antialiased"
     >
       {/* Sidebar navigation */}
       <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
         currentTab={currentTab}
         onChangeTab={(tab) => {
           setCurrentTab(tab);
@@ -745,6 +771,7 @@ export default function App() {
             // Tab 2: Budgets overview grid representation
             <div className="space-y-6 max-w-7xl mx-auto">
               <ActiveBudgets
+                spendingStates={spendingStates}
                 budgets={budgets}
                 transactions={transactions}
                 onManageBudget={(name) => {
@@ -1331,11 +1358,13 @@ export default function App() {
                 balance={totalLiquidity}
                 budgetCount={Object.keys(budgets).length}
                 cashflow={cashflow}
+                weekly={weekly}
               />
               <div className="dashboard-columns">
                 <div className="dashboard-main-column">
                   <ActiveBudgets
                     layout="overview"
+                    spendingStates={spendingStates}
                     budgets={budgets}
                     transactions={transactions}
                     onManageBudget={(name) => {
@@ -1375,6 +1404,7 @@ export default function App() {
                 >
                   <RecentActivity
                     mode="dashboard"
+                    onViewAll={() => setCurrentTab("transactions")}
                     transactions={transactions}
                   />
                   <ProjectionInsights

@@ -1,43 +1,14 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { Ledger } from "../domain/ledger";
+import { budgetKey, spendingStatus } from "../domain/overspending";
 import {
-  budgetKey,
-  spendingStatus,
-  type SpendingRule,
-} from "../domain/overspending";
+  useSpendingPreferences,
+  type Preferences,
+} from "../hooks/useSpendingPreferences";
+import SpendingMeter from "./SpendingMeter";
 import { formatCurrency } from "../utils";
 
-interface Preferences {
-  rules: Record<string, SpendingRule>;
-  acknowledged: string[];
-}
-function load(key: string): Preferences {
-  try {
-    const raw = JSON.parse(localStorage.getItem(key) || "{}");
-    const rules: Record<string, SpendingRule> = {};
-    for (const [id, r] of Object.entries(raw.rules || {})) {
-      const v = r as SpendingRule;
-      if (
-        [v.limit, v.reserve].every(
-          (n) =>
-            typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e10,
-        )
-      )
-        rules[id] = v;
-    }
-    return {
-      rules,
-      acknowledged: Array.isArray(raw.acknowledged)
-        ? raw.acknowledged
-            .filter((x: unknown) => typeof x === "string")
-            .slice(-500)
-        : [],
-    };
-  } catch {
-    return { rules: {}, acknowledged: [] };
-  }
-}
 export default function OverspendingAlerts({
   ledger,
   scope,
@@ -47,8 +18,7 @@ export default function OverspendingAlerts({
   scope: string;
   onReview: (budget: string) => void;
 }) {
-  const storageKey = `cashdiet:spending-alerts:v1:${scope}`;
-  const [prefs, setPrefs] = useState(() => load(storageKey));
+  const { prefs, save: savePreferences } = useSpendingPreferences(scope);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
@@ -67,8 +37,7 @@ export default function OverspendingAlerts({
   const configured = states.filter((s) => s.limit > 0).length;
   function save(next: Preferences) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setPrefs(next);
+      savePreferences(next);
       setError("");
     } catch {
       setError(
@@ -117,40 +86,58 @@ export default function OverspendingAlerts({
             ? "No unacknowledged alerts for your configured limits."
             : "Set a monthly limit to get an early warning before spending too much."}
       </div>
-      <div className="space-y-3">
-        {alerts.map((a) => (
-          <article
-            key={a.id}
-            className={`rounded-2xl border p-4 ${a.severity === "critical" ? "bg-red-50 border-red-500/40" : "bg-amber-50 border-amber-500/30"}`}
-          >
-            <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              {a.severity === "critical" ? "Action needed" : "Heads up"} ·{" "}
-              {a.title}
-            </h4>
-            <p className="text-sm text-slate-900 mt-2">{a.message}</p>
-            <div className="flex flex-wrap gap-4 mt-3 text-xs">
-              <button
-                onClick={() => onReview(a.budget)}
-                className="text-slate-900 underline underline-offset-4"
-              >
-                Review {a.budget}
-              </button>
-              <button
-                className="text-slate-900 underline underline-offset-4"
-                onClick={() =>
-                  save({
-                    ...prefs,
-                    acknowledged: [...prefs.acknowledged, a.id].slice(-500),
-                  })
-                }
-              >
-                Acknowledge
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+      {configured > 0 && (
+        <div className="guard-meter-list">
+          {states
+            .filter((s) => s.limit > 0)
+            .map((s) => (
+              <SpendingMeter
+                key={s.key}
+                name={s.budget.name}
+                spent={s.spent}
+                limit={s.limit}
+                showName
+              />
+            ))}
+        </div>
+      )}
+      {alerts.length > 0 && (
+        <div className="space-y-3">
+          {alerts.map((a) => (
+            <article
+              key={a.id}
+              className={`rounded-2xl border p-4 ${a.severity === "critical" ? "bg-red-50 border-red-500/40" : "bg-amber-50 border-amber-500/30"}`}
+            >
+              <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {a.severity === "critical"
+                  ? "Action needed"
+                  : "Heads up"} · {a.title}
+              </h4>
+              <p className="text-sm text-slate-900 mt-2">{a.message}</p>
+              <div className="flex flex-wrap gap-4 mt-3 text-xs">
+                <button
+                  onClick={() => onReview(a.budget)}
+                  className="text-slate-900 underline underline-offset-4"
+                >
+                  Review {a.budget}
+                </button>
+                <button
+                  className="text-slate-900 underline underline-offset-4"
+                  onClick={() =>
+                    save({
+                      ...prefs,
+                      acknowledged: [...prefs.acknowledged, a.id].slice(-500),
+                    })
+                  }
+                >
+                  Acknowledge
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
       {settings && (
         <div
           id="spending-settings"

@@ -1,11 +1,12 @@
+import { useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Wallet,
   CalendarDays,
 } from "lucide-react";
-import { formatCurrency } from "../utils";
-import { monthlyCashflow } from "../domain/cashflow";
+import { formatCurrency, formatLedgerDate } from "../utils";
+import { monthlyCashflow, weeklyCashflow } from "../domain/cashflow";
 
 type Cashflow = ReturnType<typeof monthlyCashflow>;
 
@@ -13,12 +14,19 @@ export default function DashboardOverview({
   balance,
   budgetCount,
   cashflow,
+  weekly,
 }: {
   balance: number;
   budgetCount: number;
   cashflow: Cashflow;
+  weekly: ReturnType<typeof weeklyCashflow>;
 }) {
-  const { incomeCents, spendingCents, netCents, periods, month } = cashflow;
+  const [range, setRange] = useState<"week" | "month">("month");
+  const [selected, setSelected] = useState<string | null>(null);
+  const { incomeCents, spendingCents, netCents, periods } =
+    range === "week" ? weekly : cashflow;
+  const month = cashflow.month;
+  const selectedPeriod = periods.find((p) => p.label === selected);
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     month: "long",
     year: "numeric",
@@ -53,7 +61,8 @@ export default function DashboardOverview({
             <div className="hero-footer-right">
               <span className="hero-footer-label">Balance as of</span>
               <span className="hero-footer-date">
-                <CalendarDays size={14} aria-hidden="true" /> {cashflow.day}
+                <CalendarDays size={14} aria-hidden="true" />{" "}
+                {formatLedgerDate(cashflow.day)}
               </span>
             </div>
           </div>
@@ -63,7 +72,12 @@ export default function DashboardOverview({
         <header className="cashflow-heading">
           <div>
             <h3 className="panel-title">Cash flow</h3>
-            <p className="panel-subtitle">{monthLabel} · posted transactions</p>
+            <p className="panel-subtitle">
+              {range === "week"
+                ? `${formatLedgerDate(weekly.start, true)} – ${formatLedgerDate(weekly.day, true)}`
+                : monthLabel}{" "}
+              · posted transactions
+            </p>
           </div>
           <span
             className={`cashflow-net ${netCents < 0 ? "cashflow-net-negative" : ""}`}
@@ -72,6 +86,25 @@ export default function DashboardOverview({
             {formatCurrency(netCents / 100)}
           </span>
         </header>
+        <div
+          className="cashflow-controls"
+          role="group"
+          aria-label="Cash flow range"
+        >
+          {(["week", "month"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={range === option}
+              onClick={() => {
+                setRange(option);
+                setSelected(null);
+              }}
+            >
+              {option === "week" ? "This week" : "This month"}
+            </button>
+          ))}
+        </div>
         <div className="cashflow-summary">
           <div className="cashflow-kpi">
             <span className="cashflow-kpi-label">
@@ -93,15 +126,19 @@ export default function DashboardOverview({
               style={{
                 gridTemplateColumns: `repeat(${periods.length}, minmax(0, 1fr))`,
               }}
-              aria-hidden="true"
             >
               {periods.map((period) => (
-                <div
+                <button
+                  type="button"
                   key={period.label}
                   className="cashflow-column"
-                  title={`Days ${period.label}: income ${formatCurrency(period.incomeCents / 100)}, spending ${formatCurrency(period.spendingCents / 100)}`}
+                  aria-pressed={selected === period.label}
+                  onClick={() =>
+                    setSelected(period.label === selected ? null : period.label)
+                  }
+                  aria-label={`${period.label}: income ${formatCurrency(period.incomeCents / 100)}, spending ${formatCurrency(period.spendingCents / 100)}`}
                 >
-                  <div className="cashflow-bars">
+                  <span className="cashflow-bars" aria-hidden="true">
                     <span
                       className="cashflow-bar cashflow-bar-income"
                       style={{ height: `${(period.incomeCents / max) * 100}%` }}
@@ -112,27 +149,21 @@ export default function DashboardOverview({
                         height: `${(period.spendingCents / max) * 100}%`,
                       }}
                     />
-                  </div>
+                  </span>
                   <span className="cashflow-period">{period.label}</span>
-                </div>
+                </button>
               ))}
             </div>
-            <figcaption className="cashflow-caption">
-              Days of the month · scale 0 to {formatCurrency(max / 100)}
+            <figcaption className="cashflow-caption" aria-live="polite">
+              {selectedPeriod
+                ? `${selectedPeriod.label}: Income ${formatCurrency(selectedPeriod.incomeCents / 100)} · Spending ${formatCurrency(selectedPeriod.spendingCents / 100)}`
+                : `${range === "week" ? "Days of the week" : "Days of the month"} · Select a period for details · Scale 0 to ${formatCurrency(max / 100)}`}
             </figcaption>
-            <ul className="sr-only" aria-label="Cash flow by period">
-              {periods.map((period) => (
-                <li key={period.label}>
-                  Days {period.label}: income{" "}
-                  {formatCurrency(period.incomeCents / 100)}, spending{" "}
-                  {formatCurrency(period.spendingCents / 100)}
-                </li>
-              ))}
-            </ul>
           </figure>
         ) : (
           <p className="cashflow-empty">
-            No posted income or spending this month.
+            No posted income or spending this{" "}
+            {range === "week" ? "week" : "month"}.
           </p>
         )}
       </article>

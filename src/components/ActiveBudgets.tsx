@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { ArrowUpRight, Wallet, Plus } from "lucide-react";
+import SpendingMeter from "./SpendingMeter";
+import { budgetKey, spendingStatus } from "../domain/overspending";
 import { Budget, Transaction } from "../types";
 import { formatCurrency, generateSparklinePoints } from "../utils";
 
@@ -10,6 +12,7 @@ interface ActiveBudgetsProps {
   onCreateBudget?: () => void;
   onViewAll?: () => void;
   onRenameBudget?: () => void;
+  spendingStates?: ReturnType<typeof spendingStatus>;
   layout?: "grid" | "overview";
 }
 
@@ -20,9 +23,11 @@ export default function ActiveBudgets({
   onCreateBudget,
   onViewAll,
   onRenameBudget,
+  spendingStates = [],
   layout = "grid",
 }: ActiveBudgetsProps) {
   const budgetList = Object.values(budgets);
+  const spendingByBudget = new Map(spendingStates.map((s) => [s.key, s]));
   const postedByBudget = useMemo(() => {
     const grouped = new Map<string, Transaction[]>();
     for (const transaction of transactions) {
@@ -85,6 +90,7 @@ export default function ActiveBudgets({
         }
       >
         {budgetList.map((bg) => {
+          const spending = spendingByBudget.get(budgetKey(bg));
           const posted = postedByBudget.get(bg.name) ?? [];
           const goal =
             bg.targetBalance && bg.targetBalance > 0
@@ -150,7 +156,7 @@ export default function ActiveBudgets({
                         <span style={{ width: `${progress}%` }} />
                       </div>
                       <span className="text-xs text-slate-600">
-                        {progress}% of {formatCurrency(goal)}
+                        Savings goal · {progress}% of {formatCurrency(goal)}
                       </span>
                     </div>
                   )}
@@ -161,6 +167,15 @@ export default function ActiveBudgets({
                 >
                   Manage <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
+                {spending && spending.limit > 0 && (
+                  <div className="budget-row-spending">
+                    <SpendingMeter
+                      name={bg.name}
+                      spent={spending.spent}
+                      limit={spending.limit}
+                    />
+                  </div>
+                )}
               </article>
             );
           return (
@@ -238,6 +253,13 @@ export default function ActiveBudgets({
                     />
                   </div>
                 </div>
+              )}
+              {spending && spending.limit > 0 && (
+                <SpendingMeter
+                  name={bg.name}
+                  spent={spending.spent}
+                  limit={spending.limit}
+                />
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                 <span

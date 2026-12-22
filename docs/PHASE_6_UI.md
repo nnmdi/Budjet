@@ -65,3 +65,24 @@ and empty state. The 77 existing tests remain intact. Server code, database
 configuration, dependencies and schema are unchanged. Live browser visual
 acceptance on the user's Mac remains necessary; the workspace Chromium
 executable is missing. The pre-existing Vite chunk-size warning remains.
+
+## Dashboard polish
+
+- The cash-flow range selector switches between the current Monday-start week
+  (daily bars) and the current calendar month (elapsed seven-day buckets).
+  Selecting a bar shows both exact amounts; totals exclude future entries.
+- Budget cards and Spending Guard show the same current-month expense totals
+  against configured spending limits, with 80% and 100% warning thresholds.
+  Existing savings goals remain separate. No limit or goal is invented.
+  Preferences are still browser-local, account/workspace scoped, and are
+  refreshed after changes and across browser tabs.
+- Recent Activity displays five compact rows with a link to all transactions.
+  Ledger calendar dates are formatted for display without changing stored dates
+  or CSV exports. The desktop sidebar can collapse without losing navigation;
+  mobile continues to use the drawer.
+- Panels use tighter spacing and smaller empty states. Added tests cover week
+  boundaries, selected bars, date formatting, immediate spending-limit
+  updates, over-limit rendering, and sidebar controls.
+
+No backend/database changes or new dependencies. Visual acceptance on the
+user's Mac remains pending.

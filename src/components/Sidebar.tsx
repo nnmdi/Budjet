@@ -15,10 +15,15 @@ import {
   Wifi,
   WifiOff,
   TrendingUp,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
 } from "lucide-react";
 import { Collaborator } from "../types";
 
 interface SidebarProps {
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   currentTab: string;
   onChangeTab: (tab: string) => void;
   online: boolean;
@@ -34,6 +39,8 @@ interface SidebarProps {
 }
 
 export default function Sidebar({
+  collapsed,
+  onToggleCollapsed,
   currentTab,
   onChangeTab,
   online,
@@ -52,7 +59,7 @@ export default function Sidebar({
   const drawer = useRef<HTMLElement>(null);
   const closeMenu = () => {
     setMobileOpen(false);
-    menuButton.current?.focus();
+    if (mobileOpen) menuButton.current?.focus();
   };
   useEffect(() => {
     if (!mobileOpen) return;
@@ -159,6 +166,23 @@ export default function Sidebar({
             </div>
           </div>
 
+          <button
+            type="button"
+            id="sidebar-collapse-toggle"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            aria-controls="sidebar-nav"
+            onClick={onToggleCollapsed}
+            className="hidden lg:flex sidebar-collapse-toggle"
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={19} />
+            ) : (
+              <PanelLeftClose size={19} />
+            )}
+            <span className="sidebar-expanded-label">Collapse sidebar</span>
+          </button>
           {/* Primary Navigation Hub */}
           <nav id="sidebar-nav" className="space-y-1">
             {menuItems.map((item) => {
@@ -169,6 +193,8 @@ export default function Sidebar({
                   key={item.id}
                   id={`nav-${item.id}`}
                   aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  title={item.label}
                   onClick={() => {
                     onChangeTab(item.id);
                     closeMenu();
@@ -182,7 +208,7 @@ export default function Sidebar({
                   <Icon
                     className={`w-4.5 h-4.5 ${active ? "text-brand-700" : "text-slate-600"}`}
                   />
-                  <span>{item.label}</span>
+                  <span className="sidebar-expanded-label">{item.label}</span>
                   {active && (
                     <span className="ml-auto w-1.5 h-1.5 bg-brand-400 rounded-full" />
                   )}
@@ -202,11 +228,27 @@ export default function Sidebar({
                 closeMenu();
               }}
               id="btn-sidebar-new-scenario"
+              aria-label="New Scenario"
+              title="New Scenario"
               className="w-full py-2.5 px-4 bg-brand-700 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl transition-all shadow-sm shadow-brand-700/30 text-center cursor-pointer"
             >
-              New Scenario
+              <Plus
+                size={17}
+                className="sidebar-compact-icon"
+                aria-hidden="true"
+              />
+              <span className="sidebar-expanded-label">New Scenario</span>
             </button>
           </div>
+          <button
+            type="button"
+            className="sidebar-compact-connection"
+            aria-label={`Connection ${online ? "online" : "offline"}; expand sidebar for shared workspace`}
+            title={`Connection ${online ? "online" : "offline"}`}
+            onClick={onToggleCollapsed}
+          >
+            {online ? <Wifi size={18} /> : <WifiOff size={18} />}
+          </button>
           {/* Dynamic Synchronization State Unit (styled as Bento item) */}
           <div
             id="sync-status-capsule"
@@ -301,6 +343,7 @@ export default function Sidebar({
           {/* User profile (The Reliable Advisor profile metadata at bottom) */}
           <div
             id="advisor-profile-card"
+            title={userName}
             className="flex items-center gap-3 p-3 rounded-xl border border-slate-200"
           >
             <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-xs font-bold text-slate-800 overflow-hidden shrink-0">
@@ -319,6 +362,8 @@ export default function Sidebar({
           <div className="flex flex-col gap-1 text-slate-600 text-xs font-medium">
             <button
               id="btn-sidebar-help"
+              aria-label="Help"
+              title="Help"
               onClick={() => {
                 if (onShowToast) {
                   onShowToast(
@@ -330,10 +375,12 @@ export default function Sidebar({
               className="flex items-center gap-2 px-3 py-1.5 hover:text-brand-700 text-slate-600 transition-colors cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
-              <span>Help</span>
+              <span className="sidebar-expanded-label">Help</span>
             </button>
             <button
               id="btn-sidebar-logout"
+              aria-label="Logout"
+              title="Logout"
               onClick={() => {
                 if (onLogout) {
                   onLogout();
@@ -347,7 +394,7 @@ export default function Sidebar({
               className="flex items-center gap-2 px-3 py-1.5 hover:text-brand-700 text-slate-600 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Logout</span>
+              <span className="sidebar-expanded-label">Logout</span>
             </button>
           </div>
         </div>

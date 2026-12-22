@@ -20,6 +20,11 @@ import {
 } from "../src/domain/ledger";
 import type { Transaction } from "../src/types";
 
+Object.defineProperty(globalThis, "FormData", {
+  value: browser.FormData,
+  configurable: true,
+});
+
 afterEach(() => {
   cleanup();
   browser.localStorage.clear();
@@ -76,6 +81,22 @@ test("dashboard totals use posted monthly income and spending, with real navigat
   assert.ok(metrics.getByText("$115.00"));
   assert.ok(metrics.getByText("$40.00"));
   assert.ok(metrics.getByText("$25.00"));
+  fireEvent.click(view.getByRole("button", { name: "Set limits" }));
+  fireEvent.change(view.getByLabelText("Monthly spending limit ($)"), {
+    target: { value: "50" },
+  });
+  fireEvent.submit(
+    view.getByRole("button", { name: "Save Everyday limits" }).closest("form")!,
+  );
+  const activeBudgets = within(
+    view.container.querySelector("#active-budgets-section") as HTMLElement,
+  );
+  assert.equal(
+    activeBudgets
+      .getByRole("progressbar", { name: "Everyday monthly spending limit" })
+      .getAttribute("aria-valuenow"),
+    "50",
+  );
   fireEvent.click(view.getByRole("button", { name: "View All" }));
   assert.equal(
     view.container.querySelector("#nav-budgets")?.getAttribute("aria-current"),
@@ -124,4 +145,109 @@ test("recent activity labels follow ledger posting state, not merchant names", (
   assert.ok(view.getByText("Posted", { exact: true }));
   assert.ok(view.getByText("Scheduled", { exact: true }));
   assert.equal(view.queryByText("PENDING"), null);
+});
+
+test("cash flow filters change totals, period selection exposes exact values", async () => {
+  const { default: DashboardOverview } =
+    await import("../src/components/DashboardOverview");
+  const { monthlyCashflow, weeklyCashflow } =
+    await import("../src/domain/cashflow");
+  const now = new Date("2026-12-22T12:00:00Z");
+  const items = [
+    { ...tx("a", "profit", 20, "2026-12-01"), status: "posted" as const },
+    { ...tx("b", "profit", 10, "2026-12-21"), status: "posted" as const },
+    { ...tx("c", "expense", 5, "2026-12-22"), status: "posted" as const },
+  ];
+  const view = render(
+    <DashboardOverview
+      balance={25}
+      budgetCount={1}
+      cashflow={monthlyCashflow(items, "UTC", now)}
+      weekly={weeklyCashflow(items, "UTC", now)}
+    />,
+  );
+  assert.ok(view.getByText("$30.00"));
+  assert.ok(view.getByText("December 22, 2026"));
+  fireEvent.click(view.getByRole("button", { name: "This week" }));
+  assert.ok(view.getByText("$10.00"));
+  assert.equal(view.queryByText("$30.00"), null);
+  const monday = view.getByRole("button", {
+    name: "Mon: income $10.00, spending $0.00",
+  });
+  fireEvent.click(monday);
+  assert.equal(monday.getAttribute("aria-pressed"), "true");
+  assert.ok(view.getByText("Mon: Income $10.00 · Spending $0.00"));
+  fireEvent.click(view.getByRole("button", { name: "This month" }));
+  assert.ok(view.getByText("$30.00"));
+});
+
+test("sidebar collapses without removing labeled navigation or workspace actions", async () => {
+  const { default: Sidebar } = await import("../src/components/Sidebar");
+  const Wrapper = () => {
+    const [collapsed, setCollapsed] = React.useState(false);
+    return (
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((c) => !c)}
+        currentTab="dashboard"
+        onChangeTab={() => {}}
+        online={true}
+        roomId={null}
+        activeUsers={[]}
+        onTriggerNewScenario={() => {}}
+        onShowJoinModal={() => {}}
+        onDisconnectRoom={() => {}}
+      />
+    );
+  };
+  const view = render(<Wrapper />);
+  fireEvent.click(view.getByRole("button", { name: "Collapse sidebar" }));
+  assert.equal(
+    view
+      .getByRole("button", { name: "Expand sidebar" })
+      .getAttribute("aria-expanded"),
+    "false",
+  );
+  assert.ok(view.getByRole("button", { name: "Transactions" }));
+  fireEvent.click(view.getByRole("button", { name: "Expand sidebar" }));
+  assert.equal(
+    view
+      .getByRole("button", { name: "Collapse sidebar" })
+      .getAttribute("aria-expanded"),
+    "true",
+  );
+});
+
+test("spending meter shows over-limit values without overflowing; budget goal independent", async () => {
+  const { spendingStatus } = await import("../src/domain/overspending");
+  const initial = createBudget(
+    { ...emptyLedger(), timeZone: "UTC" },
+    "Everyday",
+    200,
+    "daily",
+  );
+  const ledger = addTransactions(initial, [tx("a", "expense", 120)]);
+  ledger.budgets.Everyday.targetBalance = 100;
+  const states = spendingStatus(ledger, { daily: { limit: 100, reserve: 0 } });
+  const view = render(
+    <ActiveBudgets
+      layout="overview"
+      budgets={ledger.budgets}
+      transactions={ledger.transactions}
+      spendingStates={states}
+      onManageBudget={() => {}}
+    />,
+  );
+  const meter = view.getByRole("progressbar", {
+    name: "Everyday monthly spending limit",
+  });
+  assert.equal(meter.getAttribute("aria-valuenow"), "100");
+  assert.equal(meter.getAttribute("aria-valuetext"), "120% used");
+  assert.ok(view.getByText("$20.00 over"));
+  assert.equal(
+    view
+      .getByRole("progressbar", { name: "Everyday goal progress" })
+      .getAttribute("aria-valuenow"),
+    "80",
+  );
 });

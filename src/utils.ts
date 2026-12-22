@@ -137,3 +137,15 @@ export function generateSparklinePoints(
 
   return `M ${points.join(" L ")}`;
 }
+
+// Present a ledger calendar date without converting it to the viewer's timezone.
+export function formatLedgerDate(value: string, short = false): string {
+  const date = new Date(value.slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    month: short ? "short" : "long",
+    day: "numeric",
+    ...(short ? {} : { year: "numeric" as const }),
+    timeZone: "UTC",
+  }).format(date);
+}

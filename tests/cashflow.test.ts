@@ -75,3 +75,38 @@ test("empty cashflow has zero totals and never synthesizes activity", () => {
     result.periods.every((p) => p.incomeCents === 0 && p.spendingCents === 0),
   );
 });
+
+test("weekly cashflow starts Monday, crosses month/year, and excludes future rows", async () => {
+  const { weeklyCashflow } = await import("../src/domain/cashflow");
+  const result = weeklyCashflow(
+    [
+      tx("before", "2026-12-27", "profit", 30),
+      tx("mon", "2026-12-28", "profit", 12),
+      tx("thu", "2026-12-31", "expense", 3),
+      tx("fri", "2027-01-01", "expense", 2),
+      tx("future", "2027-01-02", "expense", 100, "scheduled"),
+    ],
+    "UTC",
+    new Date("2027-01-01T12:00:00Z"),
+  );
+  assert.equal(result.start, "2026-12-28");
+  assert.equal(result.incomeCents, 1200);
+  assert.equal(result.spendingCents, 500);
+  assert.deepEqual(
+    result.periods.map((p) => p.label),
+    ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  );
+});
+
+test("weekly cashflow respects workspace timezone and formats dates without shifting them", async () => {
+  const { weeklyCashflow } = await import("../src/domain/cashflow");
+  const { formatLedgerDate } = await import("../src/utils");
+  const result = weeklyCashflow(
+    [],
+    "America/Chicago",
+    new Date("2027-01-04T00:30:00Z"),
+  );
+  assert.equal(result.start, "2026-12-28");
+  assert.equal(result.day, "2027-01-03");
+  assert.equal(formatLedgerDate("2026-12-22"), "December 22, 2026");
+});

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Transaction } from "../types";
-import { formatCurrency } from "../utils";
+import { formatCurrency, formatLedgerDate } from "../utils";
 import ImportTransactions from "./ImportTransactions";
 
 interface RecentActivityProps {
@@ -27,6 +27,7 @@ interface RecentActivityProps {
     importedTx: Transaction[],
     newBudgetsToCreate: string[],
   ) => void;
+  onViewAll?: () => void;
   existingBudgetNames?: string[];
 }
 
@@ -37,6 +38,7 @@ export default function RecentActivity({
   onDeleteTransactions,
   onImportTransactions,
   existingBudgetNames,
+  onViewAll,
 }: RecentActivityProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -111,12 +113,22 @@ export default function RecentActivity({
         className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between"
       >
         <div>
-          <h3 className="text-base font-bold text-slate-900 tracking-tight mb-4">
-            Recent Activity
-          </h3>
+          <div className="activity-heading">
+            <h3 className="text-base font-bold text-slate-900 tracking-tight">
+              Recent Activity
+            </h3>
+            {onViewAll && (
+              <button
+                className="text-xs font-semibold text-brand-700 hover:underline"
+                onClick={onViewAll}
+              >
+                All transactions
+              </button>
+            )}
+          </div>
 
-          <div className="space-y-4 font-sans">
-            {filtered.slice(0, 4).map((tx, idx) => {
+          <div className="activity-list font-sans">
+            {filtered.slice(0, 5).map((tx, idx) => {
               const isProfit = tx.type === "profit";
               const iconBg = isProfit
                 ? "bg-brand-50 border-brand-200 text-brand-700"
@@ -134,22 +146,19 @@ export default function RecentActivity({
                   : "bg-slate-50 text-slate-600 border-slate-200";
 
               return (
-                <div
-                  key={tx.id || idx}
-                  className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 last:border-b-0 last:pb-0"
-                >
+                <div key={tx.id || idx} className="activity-row">
                   <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className={`p-2.5 rounded-full border ${iconBg} shrink-0`}
+                      className={`activity-icon rounded-lg ${iconBg} shrink-0`}
                     >
                       {icon}
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">
-                        {tx.description}
+                        {tx.description || "Transaction"}
                       </p>
                       <p className="text-xs text-slate-600 font-sans mt-0.5">
-                        {tx.budget} • {tx.date.slice(5, 16)}
+                        {tx.budget} • {formatLedgerDate(tx.date, true)}
                       </p>
                     </div>
                   </div>
@@ -183,7 +192,7 @@ export default function RecentActivity({
         <button
           onClick={triggerCSVExport}
           id="btn-download-statement"
-          className="w-full mt-6 py-2.5 px-4 bg-slate-100 border border-slate-300/60 hover:bg-slate-200 text-slate-700 hover:text-slate-900 text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full mt-3 py-2 px-4 bg-slate-100 border border-slate-300/60 hover:bg-slate-200 text-slate-700 hover:text-slate-900 text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>Download Statement</span>
@@ -321,7 +330,7 @@ export default function RecentActivity({
                     </td>
                   )}
                   <td className="p-3 font-mono text-slate-600">
-                    {tx.date.slice(0, 16)}
+                    {formatLedgerDate(tx.date)}
                   </td>
                   <td className="p-3 font-semibold text-slate-900">
                     <span className="block">

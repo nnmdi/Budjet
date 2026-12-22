@@ -1091,3 +1091,295 @@ select option {
     font-size: clamp(3rem, 7vw, 7rem);
   }
 }
+
+/* Phase 6 polish: compact rhythm, keyboard-friendly chart, goal/limit meters. */
+.dashboard-layout,
+.dashboard-main-column,
+.dashboard-side-column,
+#dashboard-statistics.overview-metrics,
+.dashboard-columns {
+  gap: 14px;
+}
+.balance-hero,
+.balance-hero-content,
+.cashflow-panel {
+  min-height: 240px;
+}
+.balance-hero-content {
+  padding: 20px;
+}
+.hero-amount {
+  margin-top: 14px;
+}
+.hero-footer {
+  padding-top: 14px;
+}
+.hero-footer > div {
+  padding-top: 8px;
+}
+.cashflow-panel,
+.budget-overview-panel,
+.dashboard-advisor,
+#recent-activity-dashboard {
+  padding: 18px;
+}
+.budget-overview-panel {
+  padding-bottom: 4px;
+}
+.cashflow-panel {
+  gap: 8px;
+}
+.cashflow-empty {
+  min-height: 58px;
+}
+.cashflow-controls {
+  display: flex;
+  gap: 3px;
+  align-self: flex-start;
+  padding: 3px;
+  background: #eeeee6;
+  border-radius: 9px;
+}
+.cashflow-controls button {
+  font-size: 0.75rem;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--cd-ink);
+  font-weight: 550;
+}
+.cashflow-controls button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 3px #142e341a;
+  font-weight: 700;
+}
+.cashflow-column {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px;
+  width: 100%;
+  cursor: pointer;
+}
+.cashflow-column:hover,
+.cashflow-column[aria-pressed="true"] {
+  border-color: #95ad9c;
+  background: #edf3e8;
+}
+.cashflow-column:focus-visible,
+.cashflow-controls button:focus-visible {
+  outline: 2px solid var(--cd-ink);
+  outline-offset: 2px;
+}
+.cashflow-bars {
+  height: 72px;
+}
+.cashflow-plot {
+  min-height: 93px;
+}
+.cashflow-caption {
+  min-height: 2.3em;
+}
+.cashflow-period {
+  white-space: normal;
+}
+#active-budgets-section.budget-overview-panel
+  #active-budgets-grid
+  > .budget-overview-row {
+  padding-block: 12px;
+}
+.budget-row-spending {
+  grid-column: 1 / -1;
+}
+.spending-meter {
+  display: grid;
+  gap: 5px;
+  font-size: 0.75rem;
+  min-width: 0;
+}
+.meter-heading,
+.meter-detail {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  overflow-wrap: anywhere;
+}
+.meter-heading {
+  font-weight: 600;
+}
+.meter-detail {
+  color: var(--color-slate-600);
+}
+.meter-track {
+  background: #e6e7df;
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.meter-track span {
+  display: block;
+  height: 100%;
+  background: var(--cd-income);
+  border-radius: inherit;
+}
+.spending-meter--warning .meter-track span {
+  background: #a96b19;
+}
+.spending-meter--warning .meter-heading strong {
+  color: #85510e;
+}
+.spending-meter--critical .meter-track span {
+  background: var(--cd-expense);
+}
+.spending-meter--critical .meter-heading strong {
+  color: #963c2d;
+}
+.guard-meter-list {
+  display: grid;
+  gap: 12px;
+}
+.guard-meter-list .spending-meter {
+  border: 1px solid var(--cd-border);
+  border-radius: 10px;
+  padding: 10px;
+}
+.activity-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.activity-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--cd-border);
+}
+.activity-row:last-child {
+  border-bottom: 0;
+}
+.activity-icon {
+  padding: 6px;
+}
+.activity-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.activity-row > div:first-child {
+  gap: 8px;
+}
+.activity-empty {
+  padding: 15px 8px;
+  gap: 6px;
+}
+#projection-insights-card {
+  padding: 16px 18px;
+}
+#projection-insights-card > :not(:last-child) {
+  margin-bottom: 8px;
+}
+#projection-insights-card .planning-action {
+  margin-top: 4px;
+}
+.dashboard-advisor {
+  gap: 8px;
+}
+.sidebar-collapse-toggle {
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  color: #d7e3df;
+  border: 1px solid #456068;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 12px;
+  font-size: 0.72rem;
+}
+.sidebar-collapse-toggle:hover {
+  background: #234149;
+}
+.sidebar-compact-icon,
+.sidebar-compact-connection {
+  display: none;
+}
+@media (min-width: 1024px) {
+  #application-container[data-sidebar-collapsed="true"] {
+    --cd-sidebar-width: 76px;
+  }
+  #application-container[data-sidebar-collapsed="true"] #app-sidebar {
+    padding: 20px 10px;
+    align-items: stretch;
+  }
+  [data-sidebar-collapsed="true"] #brand-header {
+    justify-content: center;
+    padding: 0;
+    margin-bottom: 14px;
+  }
+  [data-sidebar-collapsed="true"] #brand-header > div:last-child,
+  [data-sidebar-collapsed="true"] .sidebar-expanded-label,
+  [data-sidebar-collapsed="true"] #sidebar-nav button > span:last-child,
+  [data-sidebar-collapsed="true"] #sync-status-capsule,
+  [data-sidebar-collapsed="true"] #advisor-profile-card > div:last-child {
+    display: none;
+  }
+  [data-sidebar-collapsed="true"] #sidebar-nav button,
+  [data-sidebar-collapsed="true"] #sidebar-footer button,
+  [data-sidebar-collapsed="true"] #advisor-profile-card,
+  [data-sidebar-collapsed="true"] .sidebar-collapse-toggle {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0;
+  }
+  [data-sidebar-collapsed="true"] #btn-sidebar-new-scenario {
+    display: grid;
+    place-items: center;
+    padding: 10px 0;
+  }
+  [data-sidebar-collapsed="true"] .sidebar-compact-icon {
+    display: block;
+  }
+  [data-sidebar-collapsed="true"] .sidebar-compact-connection {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px 0;
+    border: 1px solid #456068;
+    border-radius: 8px;
+  }
+  [data-sidebar-collapsed="true"] #advisor-profile-card {
+    border: 0;
+  }
+}
+@media (min-width: 1024px) {
+  [data-sidebar-collapsed="true"] #dashboard-statistics.overview-metrics {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+}
+@media (min-width: 1160px) {
+  [data-sidebar-collapsed="true"] .dashboard-columns {
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .balance-hero,
+  .balance-hero-content {
+    min-height: 215px;
+  }
+  .cashflow-panel,
+  .budget-overview-panel,
+  .dashboard-advisor,
+  #recent-activity-dashboard {
+    padding: 14px;
+  }
+  .cashflow-column {
+    padding: 1px;
+  }
+  .cashflow-plot {
+    gap: 2px;
+  }
+}
