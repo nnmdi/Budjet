@@ -82,7 +82,19 @@ export default function AuthOverlay({
           ? "Resend confirmation"
           : "Sign in to your account";
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 p-4 text-slate-900">
+    <div className="auth-layout text-slate-900">
+      <aside className="auth-story" aria-hidden="true">
+        <div className="auth-story-brand">
+          <div className="bento-mark">
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+        <p className="auth-story-title">
+          Cash <span>Diet</span>
+        </p>
+      </aside>
       <form
         onSubmit={submit}
         className="auth-card w-full max-w-md bg-white border border-slate-200 rounded-3xl p-7 space-y-5"

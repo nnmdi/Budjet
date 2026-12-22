@@ -31,6 +31,8 @@ import { formatCurrency, generateScheduleDates } from "./utils";
 // Component imports
 import Sidebar from "./components/Sidebar";
 import ActiveBudgets from "./components/ActiveBudgets";
+import DashboardOverview from "./components/DashboardOverview";
+import { monthlyCashflow } from "./domain/cashflow";
 import AnomalyAlerts from "./components/AnomalyAlerts";
 import OverspendingAlerts from "./components/OverspendingAlerts";
 import ProjectionInsights from "./components/ProjectionInsights";
@@ -47,7 +49,6 @@ import {
   addTransactions,
   createBudget,
   deleteTransactions,
-  isPosted,
   normalizeLedger,
   removeBudget,
   renameBudget,
@@ -369,20 +370,12 @@ export default function App() {
     );
   }, [budgets]);
 
-  // Posted monthly totals use the same workspace calendar as the ledger.
-  const monthlyTotals = useMemo(() => {
-    const day = todayIn(workspace.ledger.timeZone);
-    const totals = transactions.reduce(
-      (result, t) => {
-        if (isPosted(t, day) && t.date.slice(0, 7) === day.slice(0, 7)) {
-          result[t.type] += cents(t.amount);
-        }
-        return result;
-      },
-      { profit: 0, expense: 0 },
-    );
-    return { income: totals.profit / 100, spending: totals.expense / 100 };
-  }, [transactions, workspace.ledger.timeZone]);
+  // The chart and headline values share the same timezone-aware posted totals.
+  const dashboardDay = todayIn(workspace.ledger.timeZone);
+  const cashflow = useMemo(
+    () => monthlyCashflow(transactions, workspace.ledger.timeZone),
+    [transactions, workspace.ledger.timeZone, dashboardDay],
+  );
 
   // --- DYNAMIC ADVISOR TIPS BASED ON REGISTERED BUDGETS ---
   const advisorTip = useMemo(() => {
@@ -551,7 +544,7 @@ export default function App() {
   return (
     <div
       id="application-container"
-      className="min-h-screen bg-slate-50 text-slate-900 lg:pl-64 font-sans antialiased"
+      className="min-h-screen text-slate-900 font-sans antialiased"
     >
       {/* Sidebar navigation */}
       <Sidebar
@@ -580,12 +573,21 @@ export default function App() {
         id="app-main"
         className="min-w-0 px-4 pt-6 pb-16 sm:px-6 lg:px-8 xl:px-10"
       >
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-          <span>
+        <div className="workspace-utilities flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+          <span className="workspace-status">
+            <span
+              className={`workspace-status-dot ${workspace.busy || (apiAvailable && !online) ? "workspace-status-pending" : ""}`}
+              aria-hidden="true"
+            />
             {apiAvailable
               ? "Server account"
               : "Local profile: this browser only"}{" "}
-            · {workspace.busy ? "Saving…" : "Ledger ready"}
+            ·{" "}
+            {workspace.busy
+              ? "Saving…"
+              : apiAvailable && !online
+                ? "Offline"
+                : "Ledger ready"}
           </span>
           <button onClick={exportBackup}>Export backup</button>
           <label className="cursor-pointer">
@@ -647,7 +649,7 @@ export default function App() {
           id="tab-nav-header"
           className="flex items-center justify-between gap-4 flex-wrap xl:flex-nowrap mb-8 border-b border-slate-200/80 pb-5"
         >
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             {activeBudgetFilter ? (
               <button
                 onClick={() => setActiveBudgetFilter(null)}
@@ -664,9 +666,9 @@ export default function App() {
               {activeBudgetFilter
                 ? `Budget / ${activeBudgetFilter}`
                 : currentTab === "dashboard"
-                  ? "Home"
+                  ? "Overview"
                   : currentTab === "projections"
-                    ? "Money Forecast"
+                    ? "Forecasts"
                     : currentTab}
             </h2>
           </div>
@@ -702,7 +704,7 @@ export default function App() {
                 onClick={() => {
                   const bList = Object.keys(budgets);
                   if (bList.length === 0) {
-                    triggerToast("Please create a budget first.", "warning");
+                    setShowQuickCreate(true);
                     return;
                   }
                   setCurrentTab("budgets");
@@ -749,6 +751,10 @@ export default function App() {
                   setActiveBudgetFilter(name);
                 }}
                 onCreateBudget={() => setShowQuickCreate(true)}
+                onRenameBudget={() => {
+                  setOldRenameSelect(Object.keys(budgets)[0] || "");
+                  setShowQuickRename(true);
+                }}
               />
             </div>
           ) : currentTab === "transactions" && !activeBudgetFilter ? (
@@ -1320,157 +1326,80 @@ export default function App() {
               </div>
             </div>
           ) : (
-            // Tab 1: Primary Dashboard workspace (Screenshot 1)
-            <div className="space-y-8 max-w-7xl mx-auto">
-              <div
-                id="dashboard-statistics"
-                className="grid grid-cols-1 md:grid-cols-3 gap-4"
-              >
-                <div className="metric-card metric-card--primary">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="metric-label">Total balance</p>
-                      <h3 className="metric-value mt-2">
-                        {formatCurrency(totalLiquidity)}
-                      </h3>
-                    </div>
-                    <div className="metric-icon">
-                      <Wallet size={20} aria-hidden="true" />
-                    </div>
-                  </div>
-                  <p className="metric-note">
-                    Across {Object.keys(budgets).length}{" "}
-                    {Object.keys(budgets).length === 1 ? "budget" : "budgets"} ·
-                    posted funds
-                  </p>
-                </div>
-                <div className="metric-card">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="metric-label">Monthly income</p>
-                      <h3 className="metric-value mt-2">
-                        {formatCurrency(monthlyTotals.income)}
-                      </h3>
-                    </div>
-                    <div className="metric-icon bg-brand-50 text-brand-700">
-                      <TrendingUp size={20} aria-hidden="true" />
-                    </div>
-                  </div>
-                  <p className="metric-note">Posted income this month</p>
-                </div>
-                <div className="metric-card">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="metric-label">Monthly spending</p>
-                      <h3 className="metric-value mt-2">
-                        {formatCurrency(monthlyTotals.spending)}
-                      </h3>
-                    </div>
-                    <div className="metric-icon bg-red-50 text-red-700">
-                      <TrendingDown size={20} aria-hidden="true" />
-                    </div>
-                  </div>
-                  <p className="metric-note">Posted expenses this month</p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => {
-                    const list = Object.keys(budgets);
-                    if (!list.length) {
-                      triggerToast("Please create a budget first!", "warning");
-                      return;
-                    }
-                    setOldRenameSelect(list[0]);
-                    setShowQuickRename(true);
-                  }}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Rename Budget
-                </button>
-              </div>
-
-              <OverspendingAlerts
-                key={JSON.stringify([
-                  userEmail || "guest",
-                  roomId || "personal",
-                ])}
-                scope={JSON.stringify([
-                  userEmail || "guest",
-                  roomId || "personal",
-                ])}
-                ledger={workspace.ledger}
-                onReview={(name) => {
-                  setCurrentTab("budgets");
-                  setActiveBudgetFilter(name);
-                }}
+            <div className="dashboard-layout">
+              <DashboardOverview
+                balance={totalLiquidity}
+                budgetCount={Object.keys(budgets).length}
+                cashflow={cashflow}
               />
-              {/* Active Budgets lists mapping */}
-              <ActiveBudgets
-                budgets={budgets}
-                transactions={transactions}
-                onManageBudget={(name) => {
-                  setActiveBudgetFilter(name);
-                }}
-                onCreateBudget={() => setShowQuickCreate(true)}
-                onViewAll={() => {
-                  setCurrentTab("budgets");
-                  setActiveBudgetFilter(null);
-                }}
-              />
-
-              {/* Statistical Outliers & Anomaly Alerts Hub */}
-              <div className="my-2">
-                <AnomalyAlerts transactions={transactions} />
-              </div>
-
-              {/* Split layout: Projection Insights (Left) & Compact Recent Activity (Right) */}
-              <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-stretch">
-                {/* Projection Card */}
-                <div className="lg:col-span-3 flex flex-col justify-between">
-                  <ProjectionInsights
-                    totalLiquidity={totalLiquidity}
-                    onRunCalculator={() => {
-                      setCurrentTab("calculator");
+              <div className="dashboard-columns">
+                <div className="dashboard-main-column">
+                  <ActiveBudgets
+                    layout="overview"
+                    budgets={budgets}
+                    transactions={transactions}
+                    onManageBudget={(name) => {
+                      setCurrentTab("budgets");
+                      setActiveBudgetFilter(name);
+                    }}
+                    onCreateBudget={() => setShowQuickCreate(true)}
+                    onRenameBudget={() => {
+                      setOldRenameSelect(Object.keys(budgets)[0] || "");
+                      setShowQuickRename(true);
+                    }}
+                    onViewAll={() => {
+                      setCurrentTab("budgets");
+                      setActiveBudgetFilter(null);
                     }}
                   />
+                  <OverspendingAlerts
+                    key={JSON.stringify([
+                      userEmail || "guest",
+                      roomId || "personal",
+                    ])}
+                    scope={JSON.stringify([
+                      userEmail || "guest",
+                      roomId || "personal",
+                    ])}
+                    ledger={workspace.ledger}
+                    onReview={(name) => {
+                      setCurrentTab("budgets");
+                      setActiveBudgetFilter(name);
+                    }}
+                  />
+                  <AnomalyAlerts transactions={transactions} />
                 </div>
-
-                {/* Brief dashboard recent log feed card */}
-                <div className="lg:col-span-2">
+                <aside
+                  className="dashboard-side-column"
+                  aria-label="Activity and planning"
+                >
                   <RecentActivity
                     mode="dashboard"
                     transactions={transactions}
                   />
-                </div>
+                  <ProjectionInsights
+                    totalLiquidity={totalLiquidity}
+                    onRunCalculator={() => setCurrentTab("calculator")}
+                  />
+                  {Object.keys(budgets).length > 0 && (
+                    <div id="alert-advisor-tip" className="dashboard-advisor">
+                      <div className="flex items-center gap-2">
+                        <Users size={17} aria-hidden="true" />
+                        <h5 className="font-semibold">Budget insight</h5>
+                      </div>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {advisorTip.text}
+                      </p>
+                      <button
+                        onClick={advisorTip.onClick}
+                        className="text-sm font-semibold text-brand-700 hover:underline text-left"
+                      >
+                        {advisorTip.actionLabel} &rarr;
+                      </button>
+                    </div>
+                  )}
+                </aside>
               </div>
-
-              {/* Advisor tip is only useful after creating a budget. */}
-              {Object.keys(budgets).length > 0 && (
-                <div
-                  id="alert-advisor-tip"
-                  className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex items-start gap-4"
-                >
-                  <span className="p-2 bg-blue-50 rounded-lg border border-blue-200 text-blue-700 shrink-0 mt-0.5">
-                    <Users className="w-5 h-5 animate-pulse" />
-                  </span>
-                  <div className="space-y-1">
-                    <h5 className="font-bold text-xs text-blue-700 uppercase tracking-widest text-xs">
-                      Advisor Tip
-                    </h5>
-                    <p className="text-xs text-slate-700 font-sans leading-relaxed">
-                      {advisorTip.text}
-                    </p>
-                    <button
-                      onClick={advisorTip.onClick}
-                      className="text-xs font-bold text-blue-700 hover:text-blue-700 hover:underline block pt-1.5 cursor-pointer shadow-none bg-transparent hover:bg-transparent border-0 p-0"
-                    >
-                      {advisorTip.actionLabel} &rarr;
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>

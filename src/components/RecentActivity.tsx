@@ -2,6 +2,7 @@ import { stringifyCSV } from "../domain/csv";
 import {
   ArrowUpRight,
   ArrowDownLeft,
+  History as HistoryIcon,
   Smile,
   Trash2,
   Search,
@@ -171,9 +172,9 @@ export default function RecentActivity({
             })}
 
             {filtered.length === 0 && (
-              <div className="py-6 text-center text-sm text-slate-600 font-sans">
-                No recent transactions logged yet. Move to active budgets to add
-                records.
+              <div className="activity-empty">
+                <HistoryIcon />
+                <p>No recent transactions yet.</p>
               </div>
             )}
           </div>
@@ -182,7 +183,7 @@ export default function RecentActivity({
         <button
           onClick={triggerCSVExport}
           id="btn-download-statement"
-          className="w-full mt-6 py-2.5 px-4 bg-slate-100 border border-slate-300/60 hover:bg-slate-200 text-slate-700 hover:text-slate-900 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+          className="w-full mt-6 py-2.5 px-4 bg-slate-100 border border-slate-300/60 hover:bg-slate-200 text-slate-700 hover:text-slate-900 text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>Download Statement</span>

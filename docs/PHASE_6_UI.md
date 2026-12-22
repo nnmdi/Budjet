@@ -46,3 +46,22 @@ The local browser executable was unavailable in the development workspace, so
 visual rendering and macOS Safari/Chrome acceptance remain pending. Build emits
 the existing non-blocking Vite chunk-size warning. No production deployment or
 database migration is included in this phase.
+
+## Design refinement — editorial finance workspace
+
+The refinement replaces the basic light theme with warm ivory (#F7F5F0),
+midnight petrol (#142E34), deep jade (#075E54) and pear (#D6E98B).
+Terracotta (#B65341) distinguishes expenses in the chart. It includes a
+dark navigation rail, a balance hero panel, a separate monthly cash-flow
+chart, compact budget rows, a dedicated activity/planning column and a
+split desktop sign-in screen. On narrow screens panels stack; the existing
+mobile drawer remains available. All summary values come from the accepted
+ledger and its calendar timezone. The cash-flow chart uses elapsed day
+ranges and integer cents; no future transactions, opening balances or
+mock activity are counted as income. Screen-reader totals are included.
+
+Three additional unit tests validate cash flow, calendar/timezone boundaries,
+and empty state. The 77 existing tests remain intact. Server code, database
+configuration, dependencies and schema are unchanged. Live browser visual
+acceptance on the user's Mac remains necessary; the workspace Chromium
+executable is missing. The pre-existing Vite chunk-size warning remains.

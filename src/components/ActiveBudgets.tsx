@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { ArrowUpRight, Wallet, Plus } from "lucide-react";
 import { Budget, Transaction } from "../types";
 import { formatCurrency, generateSparklinePoints } from "../utils";
@@ -8,6 +9,8 @@ interface ActiveBudgetsProps {
   onManageBudget: (name: string) => void;
   onCreateBudget?: () => void;
   onViewAll?: () => void;
+  onRenameBudget?: () => void;
+  layout?: "grid" | "overview";
 }
 
 export default function ActiveBudgets({
@@ -16,14 +19,27 @@ export default function ActiveBudgets({
   onManageBudget,
   onCreateBudget,
   onViewAll,
+  onRenameBudget,
+  layout = "grid",
 }: ActiveBudgetsProps) {
   const budgetList = Object.values(budgets);
+  const postedByBudget = useMemo(() => {
+    const grouped = new Map<string, Transaction[]>();
+    for (const transaction of transactions) {
+      if (transaction.status !== "posted") continue;
+      const group = grouped.get(transaction.budget);
+      if (group) group.push(transaction);
+      else grouped.set(transaction.budget, [transaction]);
+    }
+    return grouped;
+  }, [transactions]);
   return (
     <section
       id="active-budgets-section"
       aria-labelledby="active-budgets-heading"
+      className={layout === "overview" ? "budget-overview-panel" : ""}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div className="budgets-panel-header flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3
           id="active-budgets-heading"
           className="text-lg font-bold tracking-tight"
@@ -33,7 +49,7 @@ export default function ActiveBudgets({
             ({budgetList.length})
           </span>
         </h3>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {onViewAll && budgetList.length > 0 && (
             <button
               onClick={onViewAll}
@@ -42,10 +58,18 @@ export default function ActiveBudgets({
               View All
             </button>
           )}
+          {onRenameBudget && budgetList.length > 0 && (
+            <button
+              onClick={onRenameBudget}
+              className="budget-secondary-action"
+            >
+              Rename Budget
+            </button>
+          )}
           {onCreateBudget && (
             <button
               onClick={onCreateBudget}
-              className="px-3.5 py-2 bg-brand-700 hover:bg-brand-650 text-white text-sm font-semibold rounded-lg flex items-center gap-1.5"
+              className="budget-create-action px-3.5 py-2 text-sm font-semibold rounded-lg flex items-center gap-1.5"
             >
               <Plus size={16} aria-hidden="true" /> Create Budget
             </button>
@@ -54,12 +78,14 @@ export default function ActiveBudgets({
       </div>
       <div
         id="active-budgets-grid"
-        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+        className={
+          layout === "overview"
+            ? "budget-overview-list"
+            : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+        }
       >
         {budgetList.map((bg) => {
-          const posted = transactions.filter(
-            (t) => t.budget === bg.name && t.status === "posted",
-          );
+          const posted = postedByBudget.get(bg.name) ?? [];
           const goal =
             bg.targetBalance && bg.targetBalance > 0
               ? bg.targetBalance
@@ -81,6 +107,62 @@ export default function ActiveBudgets({
               : bg.balance === 0
                 ? "bg-slate-100 text-slate-600"
                 : "bg-brand-50 text-brand-700";
+          if (layout === "overview")
+            return (
+              <article
+                key={bg.id || bg.name}
+                id={`budget-card-${bg.name.replace(/\s+/g, "-")}`}
+                className="budget-overview-row"
+              >
+                <div className="budget-row-identity">
+                  <span className="budget-row-icon">
+                    <Wallet size={19} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="font-semibold break-words">{bg.name}</h4>
+                    <p className="text-xs text-slate-600">
+                      {posted.length} posted{" "}
+                      {posted.length === 1 ? "transaction" : "transactions"}
+                    </p>
+                  </div>
+                </div>
+                <div className="budget-row-balance">
+                  <p
+                    className={`font-semibold font-mono text-lg tracking-tight break-words ${bg.balance < 0 ? "text-red-700" : ""}`}
+                  >
+                    {formatCurrency(bg.balance)}
+                  </p>
+                  <p
+                    className={`text-xs ${bg.balance < 0 ? "text-red-700" : "text-slate-600"}`}
+                  >
+                    {status}
+                  </p>
+                  {goal && (
+                    <div className="budget-row-goal">
+                      <div
+                        role="progressbar"
+                        aria-label={`${bg.name} goal progress`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={progress}
+                        className="budget-progress"
+                      >
+                        <span style={{ width: `${progress}%` }} />
+                      </div>
+                      <span className="text-xs text-slate-600">
+                        {progress}% of {formatCurrency(goal)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => onManageBudget(bg.name)}
+                  className="budget-row-manage"
+                >
+                  Manage <ArrowUpRight size={14} aria-hidden="true" />
+                </button>
+              </article>
+            );
           return (
             <article
               key={bg.id || bg.name}
