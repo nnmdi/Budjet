@@ -107,3 +107,12 @@ pending. No actual accounts or credentials were accessed.
 
 The existing experimental forecasting feature is not yet validated. Integration
 should replace or verify its baseline before using it for personalized answers.
+
+## Visual simulator integration (December 22, 2026)
+
+- The Forecasts tab now starts with the read-only what-if comparison and retains the previous experimental forecast in a collapsed section. Change a dollar amount, one-time or monthly recurrence, and a 1–36 month horizon to compare a baseline line and scenario line; view cash-flow bars, exact monthly values, and negative balance flags.
+- The baseline uses the mean recorded income and spending of the three prior calendar months (workspace timezone), requiring both types of activity in each. This is a preliminary assumption, not evidence of complete account coverage or a validated predictive model. No bank data is connected. Current partial month, scheduled items and records outside the active ledger are excluded. Upcoming bills and internal transfers are not separately identified. No projected values are persisted.
+- Test evidence: 15 focused tests passed (7 existing scenario tests, 5 recorded-history tests, 2 server-render checks, 1 simulated DOM interaction check). Targeted TypeScript checking passed. All financial fixtures remain in test files. These checks used a minimal subset of the project and isolated installed React/TypeScript dependencies; full-app lint/build/full regression, browser visual acceptance and Mac/Supabase checks remain pending. No deployment or schema migration was performed.
+- Locally: switch to `cash-diet-ai-foundation`, install dependencies with `npm ci`, then run `npm test`, `npm run lint`, `npm run build`. Start the application and open Forecasts. For the empty-ledger state, ensure no fabricated chart appears. To see the populated state, use a disposable fake-account development workspace containing three complete calendar months of synthetic posted income and spending, not actual financial records. Change amount, recurrence and horizon; check the displayed values and verify the ledger remains unchanged. Run responsive layout checks in the Mac browser before approving the UI.
+
+Next: provider source/account identity, and a secure, consented Plaid Sandbox pipeline. Keep the advice-only boundary; continue validating the future forecasting model before exposing any real bank accounts.
