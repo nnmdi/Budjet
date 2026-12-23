@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   MessageCircle,
+  ChevronDown,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -200,87 +201,146 @@ export default function AssistantChat({
               </div>
             </div>
           )}
-          {history.map((m, i) => (
-            <div
-              key={i}
-              className={`assistant-message assistant-message--${m.role}`}
-            >
-              <span className="assistant-message-label">
-                {m.role === "user"
-                  ? "You"
-                  : m.mode === "ai"
-                    ? "AI assistant"
-                    : m.scenarioKind === "projection"
-                      ? "Verified calculation"
-                      : m.scenarioKind === "clarification"
-                        ? "Scenario follow-up"
-                        : "Local analytics"}
-                {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
-              </span>
-              <p>{m.text}</p>
-              {m.projection && (
-                <details className="assistant-facts">
-                  <summary>Projection breakdown</summary>
-                  <dl>
-                    <div>
-                      <dt>Without proposed change</dt>
-                      <dd>
-                        {formatCurrency(m.projection.baselineCents / 100)}
-                      </dd>
+          {history.map((m, i) => {
+            // The model leads the conversation, but never replaces the
+            // deterministic answer or the structured projection amounts.
+            const hasInterpretation = Boolean(m.interpretation);
+            const isAI = m.mode === "ai" || hasInterpretation;
+            const hasEvidence = hasInterpretation || m.projection || m.facts;
+            return (
+              <div
+                key={i}
+                className={`assistant-message assistant-message--${m.role}`}
+              >
+                <span className="assistant-message-label">
+                  {m.role === "user"
+                    ? "You"
+                    : isAI
+                      ? "AI assistant"
+                      : m.scenarioKind === "projection"
+                        ? "Verified calculation"
+                        : m.scenarioKind === "clarification"
+                          ? "Scenario follow-up"
+                          : "Local analytics"}
+                  {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
+                </span>
+                <p className="assistant-answer">{m.interpretation ?? m.text}</p>
+                {m.projection && hasInterpretation && (
+                  <section
+                    className="assistant-projection"
+                    aria-label="Verified projection"
+                  >
+                    <div className="assistant-projection-heading">
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      <span>Conditional projection</span>
                     </div>
-                    {m.projection.alternatives.map((a, index) => (
-                      <div key={index}>
-                        <dt>
-                          {formatCurrency(a.amountCents / 100)} per occurrence
-                        </dt>
-                        <dd>{formatCurrency(a.projectedCents / 100)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
-              )}
-              {m.interpretation && (
-                <details className="assistant-facts" open>
-                  <summary>
-                    AI interpretation · verify against the calculation
-                  </summary>
-                  <p>{m.interpretation}</p>
-                </details>
-              )}
-              {m.interpretationUnavailable && (
-                <p>
-                  AI interpretation unavailable; the verified calculation is
-                  still shown.
-                </p>
-              )}
-              {m.facts && (
-                <details className="assistant-facts">
-                  <summary>Verified ledger figures</summary>
-                  <dl>
-                    <div>
-                      <dt>Current balance</dt>
-                      <dd>{formatCurrency(m.facts.balanceCents / 100)}</dd>
+                    <p className="assistant-projection-scope">
+                      {m.projection.scope} · through{" "}
+                      {formatLedgerDate(m.projection.through)}
+                    </p>
+                    <dl className="assistant-projection-values">
+                      {m.projection.alternatives.map((a, index) => (
+                        <div key={index}>
+                          <dt>
+                            {formatCurrency(a.amountCents / 100)} per occurrence
+                          </dt>
+                          <dd>{formatCurrency(a.projectedCents / 100)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )}
+                {m.interpretationUnavailable && (
+                  <p className="assistant-fallback" role="status">
+                    AI interpretation unavailable. Showing verified local
+                    analysis.
+                  </p>
+                )}
+                {hasEvidence && (
+                  <details className="assistant-facts assistant-evidence">
+                    <summary>
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      <span>
+                        {m.projection
+                          ? "Verified calculation & assumptions"
+                          : hasInterpretation
+                            ? "Verified analysis & ledger figures"
+                            : "Verified ledger figures"}
+                      </span>
+                      <ChevronDown
+                        size={15}
+                        className="assistant-evidence-chevron"
+                        aria-hidden="true"
+                      />
+                    </summary>
+                    <div className="assistant-evidence-content">
+                      {hasInterpretation && <p>{m.text}</p>}
+                      {m.projection && (
+                        <>
+                          <h4>Projection breakdown</h4>
+                          <dl>
+                            <div>
+                              <dt>Without proposed change</dt>
+                              <dd>
+                                {formatCurrency(
+                                  m.projection.baselineCents / 100,
+                                )}
+                              </dd>
+                            </div>
+                            {m.projection.alternatives.map((a, index) => (
+                              <div key={index}>
+                                <dt>
+                                  {formatCurrency(a.amountCents / 100)} per
+                                  occurrence
+                                </dt>
+                                <dd>
+                                  {formatCurrency(a.projectedCents / 100)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </>
+                      )}
+                      {m.facts && (
+                        <>
+                          <h4>Ledger snapshot</h4>
+                          <dl>
+                            <div>
+                              <dt>Current balance</dt>
+                              <dd>
+                                {formatCurrency(m.facts.balanceCents / 100)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Monthly income</dt>
+                              <dd>
+                                {formatCurrency(m.facts.incomeCents / 100)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Monthly spending</dt>
+                              <dd>
+                                {formatCurrency(m.facts.spendingCents / 100)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Monthly net</dt>
+                              <dd>{formatCurrency(m.facts.netCents / 100)}</dd>
+                            </div>
+                          </dl>
+                        </>
+                      )}
                     </div>
-                    <div>
-                      <dt>Monthly income</dt>
-                      <dd>{formatCurrency(m.facts.incomeCents / 100)}</dd>
-                    </div>
-                    <div>
-                      <dt>Monthly spending</dt>
-                      <dd>{formatCurrency(m.facts.spendingCents / 100)}</dd>
-                    </div>
-                    <div>
-                      <dt>Monthly net</dt>
-                      <dd>{formatCurrency(m.facts.netCents / 100)}</dd>
-                    </div>
-                  </dl>
-                </details>
-              )}
-            </div>
-          ))}
+                  </details>
+                )}
+              </div>
+            );
+          })}
           {busy && (
             <p className="assistant-loading" role="status">
-              Reading your ledger…
+              {available && useModel
+                ? "Analyzing your finances…"
+                : "Reading your ledger…"}
             </p>
           )}
           <div ref={end} />
@@ -317,8 +377,9 @@ export default function AssistantChat({
           </button>
         </form>
         <p className="assistant-disclaimer">
-          Chat remembers up to eight recent questions in this view. Projections
-          are conditional, not guaranteed. Clear chat to start a new scenario.
+          Chat remembers up to eight recent questions in this view. AI
+          explanations can be incomplete; projections are conditional, not
+          guaranteed.
         </p>
       </div>
       <aside className="assistant-settings" aria-label="Assistant settings">

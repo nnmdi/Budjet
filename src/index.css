@@ -1554,6 +1554,93 @@ select option {
   font-weight: 650;
   cursor: pointer;
 }
+.assistant-answer {
+  line-height: 1.6;
+}
+.assistant-evidence {
+  border-top: 1px solid #cfd8ca;
+  padding-top: 9px;
+}
+.assistant-evidence > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cd-income);
+  min-height: 30px;
+}
+.assistant-evidence > summary::-webkit-details-marker {
+  display: none;
+}
+.assistant-evidence > summary span {
+  flex: 1;
+}
+.assistant-evidence-chevron {
+  flex-shrink: 0;
+  transition: transform 120ms ease;
+}
+.assistant-evidence[open] .assistant-evidence-chevron {
+  transform: rotate(180deg);
+}
+.assistant-evidence-content {
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 5px;
+  background: rgba(255, 255, 255, 0.6);
+}
+.assistant-evidence-content h4 {
+  font-size: 0.75rem;
+  font-weight: 650;
+  margin-top: 12px;
+}
+.assistant-evidence-content h4:first-child {
+  margin-top: 0;
+}
+.assistant-evidence-content p {
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.assistant-projection {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid #cfd8ca;
+  border-radius: 9px;
+  padding: 11px 13px;
+  margin: 7px 0 12px;
+}
+.assistant-projection-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--cd-income);
+}
+.assistant-projection p.assistant-projection-scope {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+.assistant-projection-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 25px;
+  margin-top: 8px;
+}
+.assistant-projection-values dt {
+  font-size: 0.75rem;
+  color: var(--color-slate-600);
+}
+.assistant-projection-values dd {
+  font-size: 1.35rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--cd-ink);
+}
+.assistant-message p.assistant-fallback {
+  margin-top: 8px;
+  color: var(--color-slate-600);
+  font-size: 0.75rem;
+}
 .assistant-compose {
   display: flex;
   gap: 10px;

@@ -60,14 +60,14 @@ test("guest and shared workspace cannot initiate personal assistant requests", (
   assert.equal(view.queryByRole("button", { name: "Send question" }), null);
 });
 
-test("scenario UI distinguishes verified projection from optional model interpretation", async () => {
+test("scenario UI leads with the AI interpretation and keeps exact results visible", async () => {
   const native = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).endsWith("/status"))
-      return new Response(JSON.stringify({ modelAvailable: false }));
+      return new Response(JSON.stringify({ modelAvailable: true }));
     return new Response(
       JSON.stringify({
-        answer: "Projected balance is $450.00",
+        answer: "Projected balance is $450.00. Assumes three contributions.",
         mode: "local",
         scenarioKind: "projection",
         projection: {
@@ -76,6 +76,7 @@ test("scenario UI distinguishes verified projection from optional model interpre
           baselineCents: 0,
           alternatives: [
             { amountCents: 15000, changeCents: 45000, projectedCents: 45000 },
+            { amountCents: 20000, changeCents: 60000, projectedCents: 60000 },
           ],
         },
         interpretation: "Consider the timing of your contributions.",
@@ -84,16 +85,146 @@ test("scenario UI distinguishes verified projection from optional model interpre
   };
   try {
     const view = render(<AssistantChat enabled={true} shared={false} />);
+    await waitFor(() =>
+      assert.equal(
+        (view.getByLabelText("Use external AI model") as HTMLInputElement)
+          .disabled,
+        false,
+      ),
+    );
+    fireEvent.click(view.getByLabelText("Use external AI model"));
     fireEvent.change(view.getByLabelText("Ask about your finances"), {
       target: { value: "Save $150 weekly" },
     });
     fireEvent.click(view.getByRole("button", { name: "Send question" }));
-    await waitFor(() => assert.ok(view.getByText("Verified calculation")));
-    assert.ok(view.getByText("Projection breakdown"));
-    assert.ok(
-      view.getByText("AI interpretation · verify against the calculation"),
+    await waitFor(() => assert.ok(view.getByText("AI assistant")));
+    const primary = view.getByText(
+      "Consider the timing of your contributions.",
     );
-    assert.ok(view.getByText("Projected balance is $450.00"));
+    assert.equal(primary.className, "assistant-answer");
+    assert.equal(primary.closest("details"), null);
+    const preview = view.getByRole("region", { name: "Verified projection" });
+    assert.match(preview.textContent!, /\$450.00/);
+    assert.match(preview.textContent!, /\$600.00/);
+    const disclosure = view
+      .getByText("Verified calculation & assumptions")
+      .closest("details")!;
+    assert.equal(disclosure.open, false);
+    assert.match(disclosure.textContent!, /Assumes three contributions/);
+    assert.match(disclosure.textContent!, /Projection breakdown/);
+  } finally {
+    globalThis.fetch = native;
+  }
+});
+
+test("recommendation interpretation is primary while verified analysis is initially collapsed", async () => {
+  const native = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: true }));
+    return new Response(
+      JSON.stringify({
+        answer: "Verified local spending is $105.00.",
+        mode: "local",
+        interpretation: "Start by reviewing flexible expenses.",
+        facts: {
+          balanceCents: 50000,
+          incomeCents: 25000,
+          spendingCents: 10500,
+          netCents: 14500,
+        },
+      }),
+    );
+  };
+  try {
+    const view = render(<AssistantChat enabled={true} shared={false} />);
+    await waitFor(() =>
+      assert.equal(
+        (view.getByLabelText("Use external AI model") as HTMLInputElement)
+          .disabled,
+        false,
+      ),
+    );
+    fireEvent.click(view.getByLabelText("Use external AI model"));
+    fireEvent.click(
+      view.getByRole("button", {
+        name: "What spending habits should I improve?",
+      }),
+    );
+    await waitFor(() =>
+      assert.ok(view.getByText("Start by reviewing flexible expenses.")),
+    );
+    assert.equal(
+      view
+        .getByText("Start by reviewing flexible expenses.")
+        .closest("details"),
+      null,
+    );
+    const disclosure = view
+      .getByText("Verified analysis & ledger figures")
+      .closest("details")!;
+    assert.equal(disclosure.open, false);
+    assert.match(
+      disclosure.textContent!,
+      /Verified local spending is \$105.00/,
+    );
+    assert.match(disclosure.textContent!, /Monthly spending/);
+    disclosure.open = true;
+    assert.ok(disclosure.open);
+  } finally {
+    globalThis.fetch = native;
+  }
+});
+
+test("local result remains primary if interpretation is unavailable", async () => {
+  const native = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: true }));
+    return new Response(
+      JSON.stringify({
+        answer: "Verified calculation: $480.00.",
+        mode: "local",
+        scenarioKind: "projection",
+        interpretationUnavailable: true,
+        projection: {
+          scope: "All budgets",
+          through: "2026-12-23",
+          baselineCents: 50000,
+          alternatives: [
+            { amountCents: 2000, changeCents: -2000, projectedCents: 48000 },
+          ],
+        },
+      }),
+    );
+  };
+  try {
+    const view = render(<AssistantChat enabled={true} shared={false} />);
+    await waitFor(() =>
+      assert.equal(
+        (view.getByLabelText("Use external AI model") as HTMLInputElement)
+          .disabled,
+        false,
+      ),
+    );
+    fireEvent.click(view.getByLabelText("Use external AI model"));
+    fireEvent.change(view.getByLabelText("Ask about your finances"), {
+      target: { value: "What if I spend $20?" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Send question" }));
+    await waitFor(() =>
+      assert.ok(view.getByText("Verified calculation: $480.00.")),
+    );
+    assert.equal(
+      view.getByText("Verified calculation: $480.00.").closest("details"),
+      null,
+    );
+    assert.ok(
+      view.getByText(
+        "AI interpretation unavailable. Showing verified local analysis.",
+      ),
+    );
+    assert.equal(view.queryByText("AI assistant"), null);
   } finally {
     globalThis.fetch = native;
   }

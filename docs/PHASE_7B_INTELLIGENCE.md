@@ -16,6 +16,17 @@ completed verified result. Clarification requests stay local. The model is
 not a financial calculator or a source of new ledger facts. It has no write
 access or bank access.
 
+### Conversational presentation
+
+When an opted-in model returns an interpretation, it is the primary chat
+message. The full verified analysis, ledger snapshot and calculation assumptions
+remain available in a collapsed evidence section. For projections, the exact
+computed outcomes, scope and horizon also appear in a compact visible summary.
+The AI is prompted to interpret rather than repeat those figures. If no
+interpretation is available, the local answer remains the primary message.
+Consent and the read-only data flow are unchanged.
+
+
 ## Examples (use your own budget names and future dates)
 
 - If I save $150 every paycheck, how much will I have by August?
