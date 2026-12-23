@@ -573,6 +573,25 @@ test("authenticated assistant reads PostgreSQL personal ledger without changing 
       const body = await res.json();
       assert.equal(body.facts.balanceCents, 12345);
       assert.equal(body.mode, "local");
+      const projectionResponse = await fetch(
+        `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/assistant/chat`,
+        {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            Cookie: `cashdiet_session=${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            question: "What if I spend $23.45?",
+            useModel: false,
+          }),
+        },
+      );
+      assert.equal(projectionResponse.status, 200);
+      const prediction = await projectionResponse.json();
+      assert.equal(prediction.scenarioKind, "projection");
+      assert.equal(prediction.projection.alternatives[0].projectedCents, 10000);
       assert.deepEqual(await store.read(key, a.id), before);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

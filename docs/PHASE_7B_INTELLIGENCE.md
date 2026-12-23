@@ -1,0 +1,90 @@
+# Phase 7B — Financial scenario engine and conversational context
+
+## Architecture
+
+The authenticated assistant endpoint reads a current personal ledger snapshot
+from the configured SQLite or PostgreSQL store. TypeScript aggregates and
+normalizes its financial data. A bounded, deterministic natural-language parser
+extracts a supported scenario and the calculation engine works in integer
+cents with the workspace's calendar timezone. No model is needed for supported
+projections, clarify-first responses, or the local recommendation rules.
+
+The optional external model can interpret completed results (and provide broader
+conversation), but the verified answer and projected amounts stay separate
+from its plain-text interpretation. A failed interpretation does not erase a
+completed verified result. Clarification requests stay local. The model is
+not a financial calculator or a source of new ledger facts. It has no write
+access or bank access.
+
+## Examples (use your own budget names and future dates)
+
+- If I save $150 every paycheck, how much will I have by August?
+  - Reply with the frequency and next payday: e.g. "biweekly starting YYYY-MM-DD".
+  - Choose "new savings" (zero opening balance), "starting with $500",
+    or "use" followed by the exact existing budget name in quotes.
+  - Revise the amount with "$200 instead", or the end date with "by YYYY-MM-DD".
+- Compare saving $150 vs $200 weekly starting today by YYYY-MM-DD, new savings.
+- What if I spend $100 from "Food" by YYYY-MM-DD?
+- If I receive $200 monthly starting YYYY-MM-DD by YYYY-MM-DD?
+- What spending habits should I improve?
+
+Supported actions: save/contribute, receive/earn/deposit, spend/pay/buy/afford.
+A single action and one amount or two alternatives using "vs" are supported.
+Dollar amounts can have up to two decimal places. Frequencies: once, daily,
+weekly, biweekly (every 14 days), monthly, yearly. An unspecified payday
+frequency and first occurrence require clarification. Twice-monthly dates,
+percentage scenarios, mixed actions, interest, tax, lending and investment
+returns are not modeled. The horizon is at most 730 days. A month without a
+day means its first day (next occurrence if year omitted); "end of August"
+means its last day. Dates are inclusive. Recurring month-end dates clamp to
+the calendar without drifting. The engine asks for explicit dates when it
+cannot parse the timing; it is not a general-purpose natural-language model.
+
+## Data and uncertainty
+
+A whole-ledger or named-budget projection starts from recorded current balance,
+adds known future-dated income, subtracts known future-dated expenses and
+models recorded recurring bills/income through the end date. Exact scheduled
+matches by date, budget, amount and direction count once, as a heuristic;
+differently dated, differently priced or unassigned matches can still overlap.
+Overdue unresolved recurring items and their future repeats are excluded with
+a warning. Unassigned bills are excluded from a single-budget projection with
+a warning. No transactions are automatically generated or posted.
+
+A new/custom savings scenario is separate and includes only its opening amount
+and proposed savings contributions. Savings allocated inside a named budget
+are not treated as new whole-ledger wealth: availability of the funds to
+transfer is not assumed. A savings goal gap is based on the existing budget
+target where one exists. Expense results show potential shortfalls but do not
+establish affordability or guarantee future balances.
+
+Recommendations identify the largest recorded spending budget, cash flow and
+an outstanding savings target, explain why they matter and invite follow-up.
+They do not claim that the largest spending category is discretionary, or
+that recorded cash flow captures all obligations. No statistical uncertainty
+interval, interest or unrecorded spending trend is estimated.
+
+## Memory and privacy
+
+The assistant replays up to eight recent user questions in the current
+conversation to resolve supported scenario fragments. A new scenario replaces
+the previous one; an unrelated question resets scenario context. The view
+retains a bounded transcript, not persistent memory across sessions. Clearing
+chat or leaving the view resets it. A relative date is evaluated using the
+current workspace day at each request. The model, when explicitly enabled,
+receives up to four prior user questions, summarized ledger facts and any
+verified calculation. It may make mistakes; its interpretation is labeled
+separately. See Phase 7A documentation for API key setup and consent.
+
+## Validation and rollout
+
+Run npm run lint, npm test, npm run build, and npm run build:pages. The
+PostgreSQL integration suite uses a disposable test database, never the
+personal Supabase project. Fixtures are confined to tests. No schema changes,
+live bank connection, new dependency or production deployment is necessary.
+Use a development server and a test account for the initial acceptance test.
+
+Remaining: real provider acceptance and billing/consent if enabled, persistent
+conversation memory if desired, broader scenario parsing, time-series forecasts
+with evaluation/backtesting and empirically supported uncertainty, Plaid sandbox
+and text-to-speech. Deploy to production only after acceptance.

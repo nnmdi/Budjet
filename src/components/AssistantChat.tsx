@@ -14,6 +14,19 @@ type Message = {
   text: string;
   mode?: "local" | "ai";
   asOf?: string;
+  interpretation?: string;
+  interpretationUnavailable?: boolean;
+  scenarioKind?: "clarification" | "projection";
+  projection?: {
+    scope: string;
+    through: string;
+    baselineCents: number;
+    alternatives: {
+      amountCents: number;
+      changeCents: number;
+      projectedCents: number;
+    }[];
+  };
   facts?: {
     balanceCents: number;
     incomeCents: number;
@@ -27,7 +40,8 @@ const prompts = [
   "Compare spending with last month",
   "How are my savings goals doing?",
   "What is my scheduled balance in the next 30 days?",
-  "How is my cash flow this week?",
+  "If I save $150 every paycheck, how much will I have by August?",
+  "What spending habits should I improve?",
 ];
 export default function AssistantChat({
   enabled,
@@ -67,7 +81,7 @@ export default function AssistantChat({
     pending.current = abort;
     const previousQuestions = history
       .filter((m) => m.role === "user")
-      .slice(-4)
+      .slice(-8)
       .map((m) => m.text);
     setHistory((old) =>
       [...old, { role: "user" as const, text: clean }].slice(-24),
@@ -94,6 +108,10 @@ export default function AssistantChat({
               text: reply.answer,
               mode: reply.mode,
               asOf: reply.asOf,
+              interpretation: reply.interpretation,
+              interpretationUnavailable: reply.interpretationUnavailable,
+              scenarioKind: reply.scenarioKind,
+              projection: reply.projection,
               facts: reply.facts,
             },
           ].slice(-24),
@@ -101,6 +119,7 @@ export default function AssistantChat({
     } catch (e) {
       if (!abort.signal.aborted) {
         setError((e as Error).message);
+        setHistory((old) => old.slice(0, -1));
         setDraft(clean);
       }
     } finally {
@@ -163,7 +182,8 @@ export default function AssistantChat({
               <MessageCircle size={27} aria-hidden="true" />
               <h3>What would you like to know about your money?</h3>
               <p>
-                Ask about your posted transactions, budgets and savings goals.
+                Ask about your money, compare hypothetical choices and build
+                savings projections.
               </p>
               <div className="assistant-prompts">
                 {prompts.map((q) => (
@@ -190,10 +210,49 @@ export default function AssistantChat({
                   ? "You"
                   : m.mode === "ai"
                     ? "AI assistant"
-                    : "Local analytics"}
+                    : m.scenarioKind === "projection"
+                      ? "Verified calculation"
+                      : m.scenarioKind === "clarification"
+                        ? "Scenario follow-up"
+                        : "Local analytics"}
                 {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
               </span>
               <p>{m.text}</p>
+              {m.projection && (
+                <details className="assistant-facts">
+                  <summary>Projection breakdown</summary>
+                  <dl>
+                    <div>
+                      <dt>Without proposed change</dt>
+                      <dd>
+                        {formatCurrency(m.projection.baselineCents / 100)}
+                      </dd>
+                    </div>
+                    {m.projection.alternatives.map((a, index) => (
+                      <div key={index}>
+                        <dt>
+                          {formatCurrency(a.amountCents / 100)} per occurrence
+                        </dt>
+                        <dd>{formatCurrency(a.projectedCents / 100)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+              {m.interpretation && (
+                <details className="assistant-facts" open>
+                  <summary>
+                    AI interpretation · verify against the calculation
+                  </summary>
+                  <p>{m.interpretation}</p>
+                </details>
+              )}
+              {m.interpretationUnavailable && (
+                <p>
+                  AI interpretation unavailable; the verified calculation is
+                  still shown.
+                </p>
+              )}
               {m.facts && (
                 <details className="assistant-facts">
                   <summary>Verified ledger figures</summary>
@@ -258,8 +317,8 @@ export default function AssistantChat({
           </button>
         </form>
         <p className="assistant-disclaimer">
-          Chat history stays in this view until you clear it or leave. Answers
-          may be incomplete; verify the figures in your ledger.
+          Chat remembers up to eight recent questions in this view. Projections
+          are conditional, not guaranteed. Clear chat to start a new scenario.
         </p>
       </div>
       <aside className="assistant-settings" aria-label="Assistant settings">
@@ -267,7 +326,8 @@ export default function AssistantChat({
           <ShieldCheck size={19} /> Privacy & model
         </h3>
         <p>
-          Local analytics uses your saved ledger without an external AI service.
+          Verified projections and local recommendations use your saved ledger
+          and run without an external AI service.
         </p>
         <label className="assistant-opt-in">
           <input
@@ -282,9 +342,10 @@ export default function AssistantChat({
           <p>Optional AI model not configured. Local analytics is ready.</p>
         ) : (
           <p>
-            When enabled, your questions, recent questions, budget names and
-            summary amounts are sent to OpenAI. API usage may incur charges. Do
-            not enter sensitive identifiers.
+            When enabled, your question, up to four recent questions, budget
+            names, summary amounts and any verified calculation may be sent to
+            OpenAI. API usage may incur charges. Do not enter sensitive
+            identifiers.
           </p>
         )}
         <div className="assistant-readonly">

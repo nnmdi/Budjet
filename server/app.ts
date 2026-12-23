@@ -9,6 +9,7 @@ import {
   localAnswer,
   type AssistantModel,
 } from "./assistant";
+import { scenarioAnswer, recommendationAnswer } from "./assistant-scenarios";
 
 export function createApp(
   store: {
@@ -117,7 +118,7 @@ export function createApp(
     next();
   });
   app.use("/api/auth", express.json({ limit: "16kb" }));
-  app.use("/api/assistant", express.json({ limit: "12kb" }));
+  app.use("/api/assistant", express.json({ limit: "64kb" }));
   app.use(express.json({ limit: "10mb" }));
   const limit = (key: string, max: number, windowMs?: number) =>
     store.rateLimit(key, max, windowMs);
@@ -339,7 +340,7 @@ export function createApp(
         typeof body.useModel !== "boolean" ||
         (body.previousQuestions !== undefined &&
           (!Array.isArray(body.previousQuestions) ||
-            body.previousQuestions.length > 4 ||
+            body.previousQuestions.length > 8 ||
             body.previousQuestions.some(
               (q: unknown) => typeof q !== "string" || q.length > 1200,
             )))
@@ -348,35 +349,61 @@ export function createApp(
       }
       const user = res.locals.user;
       await limit(`assistant:${user.id}`, 30, 60000);
-      if (body.useModel && !options.assistantModel)
+      // The account is derived exclusively from the authenticated session. No room/user IDs or SQL accepted.
+      const snapshot = await store.read(`personal:${user.id}`, user.id);
+      const now = new Date();
+      const facts = assistantContext(snapshot.ledger, now);
+      const question = body.question.trim();
+      const scenario = scenarioAnswer(
+        question,
+        body.previousQuestions || [],
+        snapshot.ledger,
+        now,
+      );
+      const recommendation = scenario
+        ? undefined
+        : recommendationAnswer(question, facts);
+      const answer =
+        scenario?.answer ?? recommendation ?? localAnswer(question, facts);
+      // A verified calculation or clarification must never be replaced by model prose.
+      const verifiedAnalysis =
+        scenario?.kind === "projection" || recommendation ? answer : undefined;
+      const sendToModel = body.useModel && scenario?.kind !== "clarification";
+      let interpretationUnavailable = false;
+      if (sendToModel && !options.assistantModel && !verifiedAnalysis)
         throw new AppError(503, "The optional AI model is not configured.");
-      if (body.useModel) {
+      if (sendToModel && options.assistantModel) {
         await limit(`assistant-model:${user.id}`, 10, 3600000);
         await limit("assistant-model:global", 60, 3600000);
       }
-      // The account is derived exclusively from the authenticated session. No room/user IDs or SQL accepted.
-      const snapshot = await store.read(`personal:${user.id}`, user.id);
-      const facts = assistantContext(snapshot.ledger);
-      const question = body.question.trim();
-      const answer = localAnswer(question, facts);
       let modelText: string | undefined;
-      if (body.useModel && options.assistantModel) {
+      if (sendToModel && options.assistantModel) {
         try {
           modelText = await options.assistantModel({
             question,
-            previousQuestions: body.previousQuestions || [],
+            previousQuestions: (body.previousQuestions || []).slice(-4),
             facts,
+            verifiedAnalysis,
           });
         } catch {
-          throw new AppError(
-            503,
-            "The AI model is temporarily unavailable. Try local analytics instead.",
-          );
+          if (verifiedAnalysis) interpretationUnavailable = true;
+          else
+            throw new AppError(
+              503,
+              "The AI model is temporarily unavailable. Try local analytics instead.",
+            );
         }
       }
       res.json({
-        answer: modelText ?? answer,
-        mode: modelText ? "ai" : "local",
+        answer: verifiedAnalysis ? answer : (modelText ?? answer),
+        ...(verifiedAnalysis && modelText ? { interpretation: modelText } : {}),
+        ...(interpretationUnavailable
+          ? { interpretationUnavailable: true }
+          : {}),
+        ...(scenario
+          ? { scenarioKind: scenario.kind, projection: scenario.projection }
+          : {}),
+        mode: modelText && !verifiedAnalysis ? "ai" : "local",
         asOf: facts.day,
         version: snapshot.version,
         facts: {

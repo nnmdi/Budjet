@@ -56,3 +56,6 @@ Remaining work: connect a real model only when the user enables billing and
 consents to data sharing; visual/macOS acceptance; advanced SQL analytical
 views and queries, forecast evaluation, Plaid sandbox pipeline, and
 text-to-speech. Never use live customer records for initial tests.
+
+See [Phase 7B](PHASE_7B_INTELLIGENCE.md) for the subsequent scenario engine,
+local recommendation rules, view-scoped follow-up memory, and separate optional AI interpretation.

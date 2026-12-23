@@ -284,10 +284,11 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     let calls = 0;
     const app = createApp(s, {
       origin: "https://cash.example",
-      assistantModel: async ({ facts }) => {
+      assistantModel: async ({ facts, verifiedAnalysis }) => {
         calls++;
         assert.equal(facts.balanceCents, 50000);
         assert.ok(!JSON.stringify(facts).includes("B private budget"));
+        if (verifiedAnalysis) assert.match(verifiedAnalysis, /\$480.00/);
         return "Fictional model response";
       },
     });
@@ -342,7 +343,61 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     assert.equal(model.status, 200);
     assert.equal(model.data.mode, "ai");
     assert.equal(calls, 1);
+    const projected = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: "What if I spend $20?",
+        useModel: true,
+      },
+      cookie,
+    );
+    assert.equal(projected.status, 200);
+    assert.equal(projected.data.scenarioKind, "projection");
+    assert.equal(
+      projected.data.projection.alternatives[0].projectedCents,
+      48000,
+    );
+    assert.match(projected.data.answer, /\$480.00/);
+    assert.equal(projected.data.interpretation, "Fictional model response");
+    assert.equal(projected.data.mode, "local");
+    assert.equal(calls, 2);
+    const clarification = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: "If I save $150 every paycheck by August?",
+        useModel: true,
+      },
+      cookie,
+    );
+    assert.equal(clarification.data.scenarioKind, "clarification");
+    assert.equal(calls, 2);
     assert.deepEqual(s.read(key, a.id), before);
+    const failingModel = createApp(s, {
+      origin: "https://cash.example",
+      assistantModel: async () => {
+        throw new Error("unavailable");
+      },
+    });
+    const fallback = await http(
+      failingModel,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: "What if I spend $20?",
+        useModel: true,
+      },
+      cookie,
+    );
+    assert.equal(fallback.status, 200);
+    assert.equal(
+      fallback.data.projection.alternatives[0].projectedCents,
+      48000,
+    );
+    assert.equal(fallback.data.interpretationUnavailable, true);
     const noModel = createApp(s, { origin: "https://cash.example" });
     assert.equal(
       (
