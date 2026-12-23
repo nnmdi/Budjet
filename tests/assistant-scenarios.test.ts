@@ -214,14 +214,14 @@ test("recommendations identify largest actual spending budget, distinguish poste
     assistantContext(fixture(), now),
   )!;
   assert.match(a, /Living.*\$100.00/);
-  assert.match(a, /not necessarily discretionary/);
+  assert.match(a, /some of those costs may be essential/);
   assert.match(a, /Savings.*\$1,500.00/);
   assert.match(
     recommendationAnswer(
       "recommend",
       assistantContext({ ...emptyLedger(), timeZone: "UTC" }, now),
     )!,
-    /no posted spending/i,
+    /haven’t recorded any spending/i,
   );
 });
 
@@ -242,12 +242,12 @@ test("all researched starters have a meaningful deterministic response or clarif
   const f = assistantContext(ledger, now);
   const checks = [
     /No.*\$100.00|Yes.*\$100.00/,
-    /expected recorded income \$600.00, expenses \$309.99/,
+    /Expected money in: \$600.00. Expected money out: \$309.99/,
     /Living: \$100.00/,
-    /full previous calendar month/,
+    /all of last month/,
     /Savings: \$500.00 of \$2,000.00/,
     /next payday/i,
-    /largest recorded category/,
+    /biggest spending category/,
     /projected \$1,300.00/,
   ];
   const questions = assistantStarterGroups.flatMap((group) => group.questions);
@@ -274,15 +274,76 @@ test("30-day bills and income outlook includes recurring items only once and rep
     ledger,
     now,
   )!;
-  assert.match(answer, /through 2027-01-22/);
-  assert.match(answer, /expected recorded income \$600.00, expenses \$309.99/);
-  assert.match(answer, /conditional ending balance \$1,690.01/);
-  assert.match(answer, /1 possible duplicate bill occurrence/);
-  assert.match(answer, /1 overdue recurring item/);
-  assert.match(answer, /not a guaranteed forecast/);
+  assert.match(answer, /By January 22, 2027/);
+  assert.match(
+    answer,
+    /Expected money in: \$600.00. Expected money out: \$309.99/,
+  );
+  assert.match(answer, /could have \$1,690.01 left/);
+  assert.match(answer, /1 possible duplicate bill/);
+  assert.match(answer, /1 overdue repeating bill or income item/);
+  assert.match(answer, /estimate, not a guarantee/);
   assert.deepEqual(ledger, before);
   assert.equal(
     upcomingCashflowAnswer("What is my balance today?", ledger, now),
     undefined,
   );
+});
+
+test("quick answers and calendar picks complete a savings scenario with exact figures", () => {
+  const history = [
+    "If I save $50 every paycheck, how much could I put aside for emergencies?",
+  ];
+  const frequency = ask(history[0])!;
+  assert.equal(frequency.kind, "clarification");
+  assert.deepEqual(
+    frequency.choices?.map((c) => c.label),
+    ["Every week", "Every 2 weeks", "Every month"],
+  );
+  const selectFrequency = frequency.choices![1].question;
+  const scope = ask(selectFrequency, history)!;
+  history.push(selectFrequency);
+  assert.equal(scope.choices?.[0].label, "Start from $0");
+  const zero = scope.choices![0].question;
+  const horizon = ask(zero, history)!;
+  history.push(zero);
+  assert.equal(horizon.dateChoice?.kind, "end");
+  const end = "by 2027-01-20";
+  const first = ask(end, history)!;
+  history.push(end);
+  assert.deepEqual(first.dateChoice, {
+    kind: "start",
+    min: "2026-12-23",
+    max: "2027-01-20",
+  });
+  const p = projection("starting 2026-12-23", history);
+  assert.equal(p.action, "save");
+  assert.equal(p.occurrences, 3);
+  assert.equal(p.alternatives[0].projectedCents, 15000);
+});
+test("one-time quick answer and date range boundaries remain deterministic", () => {
+  const q = "If I save $50?";
+  assert.ok(ask(q)?.choices?.some((c) => c.question === "once"));
+  const p = projection("starting with $0", [q, "once"]);
+  assert.equal(p.occurrences, 1);
+  assert.equal(p.alternatives[0].projectedCents, 5000);
+  const past = ask("If I save $50 weekly starting with $0 by 2026-12-01")!;
+  assert.equal(past.dateChoice?.kind, "end");
+  assert.equal(past.dateChoice?.min, "2026-12-23");
+});
+test("quick frequency replies do not silently select a budget with the same name", () => {
+  const ledger = fixture();
+  ledger.budgets.Weekly = {
+    ...ledger.budgets.Savings,
+    id: "weekly",
+    name: "Weekly",
+  };
+  const first = ask("If I save $50 every paycheck?", [], ledger)!;
+  const reply = ask(
+    first.choices![0].question,
+    ["If I save $50 every paycheck?"],
+    ledger,
+  )!;
+  assert.equal(reply.kind, "clarification");
+  assert.match(reply.answer, /existing budget/);
 });

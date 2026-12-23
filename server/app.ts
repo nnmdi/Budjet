@@ -416,7 +416,12 @@ export function createApp(
           ? { interpretationUnavailable: true }
           : {}),
         ...(scenario
-          ? { scenarioKind: scenario.kind, projection: scenario.projection }
+          ? {
+              scenarioKind: scenario.kind,
+              projection: scenario.projection,
+              choices: scenario.choices,
+              dateChoice: scenario.dateChoice,
+            }
           : {}),
         mode: modelText && !verifiedAnalysis ? "ai" : "local",
         asOf: facts.day,

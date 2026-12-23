@@ -293,7 +293,7 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
         if (question === "Am I spending more than I earn this month?")
           assert.match(
             verifiedAnalysis!,
-            /No income or spending has been posted/,
+            /haven’t recorded any income or spending/,
           );
         return "Fictional model response";
       },
@@ -380,6 +380,11 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
       cookie,
     );
     assert.equal(clarification.data.scenarioKind, "clarification");
+    assert.ok(
+      clarification.data.choices.some(
+        (c: { question: string }) => c.question === "biweekly",
+      ),
+    );
     assert.equal(calls, 2);
     const starter = await http(
       app,
@@ -393,7 +398,10 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     );
     assert.equal(starter.status, 200);
     assert.equal(starter.data.mode, "local");
-    assert.match(starter.data.answer, /No income or spending has been posted/);
+    assert.match(
+      starter.data.answer,
+      /haven’t recorded any income or spending/,
+    );
     assert.equal(starter.data.interpretation, "Fictional model response");
     assert.equal(calls, 3);
     assert.deepEqual(s.read(key, a.id), before);

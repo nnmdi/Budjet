@@ -19,7 +19,17 @@ type Message = {
   interpretation?: string;
   interpretationUnavailable?: boolean;
   scenarioKind?: "clarification" | "projection";
+  choices?: { label: string; question: string }[];
+  dateChoice?: { kind: "start" | "end"; min: string; max: string };
   projection?: {
+    action?: "save" | "income" | "expense";
+    separateSavings?: boolean;
+    frequency?: string;
+    occurrences?: number;
+    firstOccurrence?: string;
+    goalCents?: number | null;
+    overdueBills?: number;
+    unassignedBills?: number;
     scope: string;
     through: string;
     baselineCents: number;
@@ -36,6 +46,15 @@ type Message = {
     netCents: number;
   };
 };
+const frequencyLabels: Record<string, string> = {
+  once: "once",
+  Daily: "daily",
+  Weekly: "each week",
+  "Bi-weekly": "every 2 weeks",
+  Monthly: "each month",
+  Yearly: "each year",
+};
+
 export default function AssistantChat({
   enabled,
   shared,
@@ -45,6 +64,7 @@ export default function AssistantChat({
 }) {
   const [history, setHistory] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [available, setAvailable] = useState(false);
@@ -83,6 +103,7 @@ export default function AssistantChat({
       [...old, { role: "user" as const, text: clean }].slice(-24),
     );
     setDraft("");
+    setSelectedDate("");
     setError("");
     setBusy(true);
     try {
@@ -108,6 +129,8 @@ export default function AssistantChat({
               interpretationUnavailable: reply.interpretationUnavailable,
               scenarioKind: reply.scenarioKind,
               projection: reply.projection,
+              choices: reply.choices,
+              dateChoice: reply.dateChoice,
               facts: reply.facts,
             },
           ].slice(-24),
@@ -151,7 +174,7 @@ export default function AssistantChat({
             </span>
             <div>
               <h3>Cash Diet Assistant</h3>
-              <p>Personal workspace · read-only</p>
+              <p>Personal workspace · cannot change your money</p>
             </div>
           </div>
           <button
@@ -159,6 +182,7 @@ export default function AssistantChat({
             onClick={() => {
               setHistory([]);
               setDraft("");
+              setSelectedDate("");
               setError("");
             }}
             disabled={busy || !history.length}
@@ -210,7 +234,9 @@ export default function AssistantChat({
             // deterministic answer or the structured projection amounts.
             const hasInterpretation = Boolean(m.interpretation);
             const isAI = m.mode === "ai" || hasInterpretation;
-            const hasEvidence = hasInterpretation || m.projection || m.facts;
+            const hasEvidence =
+              m.scenarioKind !== "clarification" &&
+              (hasInterpretation || m.projection || m.facts);
             return (
               <div
                 key={i}
@@ -222,42 +248,149 @@ export default function AssistantChat({
                     : isAI
                       ? "AI assistant"
                       : m.scenarioKind === "projection"
-                        ? "Verified calculation"
+                        ? "Budget calculation"
                         : m.scenarioKind === "clarification"
-                          ? "Scenario follow-up"
-                          : "Local analytics"}
+                          ? "One more detail"
+                          : "Budget assistant"}
                   {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
                 </span>
-                <p className="assistant-answer">{m.interpretation ?? m.text}</p>
-                {m.projection && hasInterpretation && (
+                {(m.interpretation || !m.projection) && (
+                  <p className="assistant-answer">
+                    {m.interpretation ?? m.text}
+                  </p>
+                )}
+                {m.projection && (
                   <section
                     className="assistant-projection"
                     aria-label="Verified projection"
                   >
                     <div className="assistant-projection-heading">
                       <ShieldCheck size={15} aria-hidden="true" />
-                      <span>Conditional projection</span>
+                      <span>Estimated balance</span>
                     </div>
                     <p className="assistant-projection-scope">
-                      {m.projection.scope} · through{" "}
-                      {formatLedgerDate(m.projection.through)}
+                      {m.projection.separateSavings
+                        ? "Separate savings goal"
+                        : m.projection.scope}{" "}
+                      · by {formatLedgerDate(m.projection.through)}
                     </p>
                     <dl className="assistant-projection-values">
                       {m.projection.alternatives.map((a, index) => (
                         <div key={index}>
                           <dt>
-                            {formatCurrency(a.amountCents / 100)} per occurrence
+                            {m.projection?.action === "save"
+                              ? "Save "
+                              : m.projection?.action === "expense"
+                                ? "Spend "
+                                : m.projection?.action === "income"
+                                  ? "Receive "
+                                  : ""}
+                            {formatCurrency(a.amountCents / 100)}{" "}
+                            {frequencyLabels[m.projection?.frequency ?? ""] ||
+                              "each time"}
                           </dt>
                           <dd>{formatCurrency(a.projectedCents / 100)}</dd>
+                          {m.projection?.goalCents != null && (
+                            <dd className="assistant-projection-note">
+                              {a.projectedCents >= m.projection.goalCents
+                                ? "Goal reached in this estimate"
+                                : `${formatCurrency((m.projection.goalCents - a.projectedCents) / 100)} still needed for your goal`}
+                            </dd>
+                          )}
+                          {a.projectedCents < 0 && (
+                            <dd className="assistant-projection-note">
+                              Not enough money in this estimate.
+                            </dd>
+                          )}
                         </div>
                       ))}
                     </dl>
+                    <p className="assistant-projection-note">
+                      If you make no change:{" "}
+                      <strong>
+                        {formatCurrency(m.projection.baselineCents / 100)}
+                      </strong>
+                      .
+                      {m.projection.firstOccurrence &&
+                        m.projection.occurrences !== undefined &&
+                        ` ${m.projection.occurrences} planned change${m.projection.occurrences === 1 ? "" : "s"}, starting ${formatLedgerDate(m.projection.firstOccurrence)}.`}
+                    </p>
+                    <p className="assistant-projection-note">
+                      Estimate only. It assumes your planned amounts and dates
+                      stay the same.
+                      {m.projection.separateSavings
+                        ? " Your existing bills and income are not included."
+                        : " Only recorded income, bills and scheduled expenses are included; missing amounts may change the result."}
+                      {m.projection.action === "save" &&
+                        " You'll still need money available to fund these savings."}
+                      {m.projection.action === "expense" &&
+                        " Check your upcoming bills and timing before spending."}
+                      {!!m.projection.overdueBills &&
+                        " Overdue repeating items are excluded."}
+                      {!!m.projection.unassignedBills &&
+                        " Repeating items without a budget are excluded."}
+                    </p>
                   </section>
                 )}
+                {m.scenarioKind === "clarification" &&
+                  i === history.length - 1 &&
+                  !busy && (
+                    <div className="assistant-choices">
+                      {!!m.choices?.length && (
+                        <div
+                          className="assistant-choice-buttons"
+                          role="group"
+                          aria-label="Quick answers"
+                        >
+                          {m.choices.map((choice) => (
+                            <button
+                              type="button"
+                              key={choice.question}
+                              onClick={() => void send(choice.question)}
+                            >
+                              {choice.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {m.dateChoice && (
+                        <div className="assistant-date-choice">
+                          <label htmlFor="assistant-scenario-date">
+                            {m.dateChoice.kind === "start"
+                              ? "First date"
+                              : "End date"}
+                          </label>
+                          <input
+                            id="assistant-scenario-date"
+                            type="date"
+                            min={m.dateChoice.min}
+                            max={m.dateChoice.max}
+                            value={selectedDate}
+                            onChange={(e) => setSelectedDate(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              !selectedDate ||
+                              selectedDate < m.dateChoice.min ||
+                              selectedDate > m.dateChoice.max
+                            }
+                            onClick={() =>
+                              void send(
+                                `${m.dateChoice!.kind === "start" ? "starting" : "by"} ${selectedDate}`,
+                              )
+                            }
+                          >
+                            Use this date
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 {m.interpretationUnavailable && (
                   <p className="assistant-fallback" role="status">
-                    AI interpretation unavailable. Showing verified local
-                    analysis.
+                    AI is unavailable right now. Your budget calculation is
+                    still available.
                   </p>
                 )}
                 {hasEvidence && (
@@ -266,10 +399,10 @@ export default function AssistantChat({
                       <ShieldCheck size={15} aria-hidden="true" />
                       <span>
                         {m.projection
-                          ? "Verified calculation & assumptions"
+                          ? "How we calculated this"
                           : hasInterpretation
-                            ? "Verified analysis & ledger figures"
-                            : "Verified ledger figures"}
+                            ? "See the budget analysis and numbers"
+                            : "See your budget numbers"}
                       </span>
                       <ChevronDown
                         size={15}
@@ -278,36 +411,15 @@ export default function AssistantChat({
                       />
                     </summary>
                     <div className="assistant-evidence-content">
-                      {hasInterpretation && <p>{m.text}</p>}
-                      {m.projection && (
+                      {(hasInterpretation || m.projection) && (
                         <>
-                          <h4>Projection breakdown</h4>
-                          <dl>
-                            <div>
-                              <dt>Without proposed change</dt>
-                              <dd>
-                                {formatCurrency(
-                                  m.projection.baselineCents / 100,
-                                )}
-                              </dd>
-                            </div>
-                            {m.projection.alternatives.map((a, index) => (
-                              <div key={index}>
-                                <dt>
-                                  {formatCurrency(a.amountCents / 100)} per
-                                  occurrence
-                                </dt>
-                                <dd>
-                                  {formatCurrency(a.projectedCents / 100)}
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
+                          {m.projection && <h4>Calculation details</h4>}
+                          <p>{m.text}</p>
                         </>
                       )}
                       {m.facts && (
                         <>
-                          <h4>Ledger snapshot</h4>
+                          <h4>Your current budget numbers</h4>
                           <dl>
                             <div>
                               <dt>Current balance</dt>
@@ -316,19 +428,19 @@ export default function AssistantChat({
                               </dd>
                             </div>
                             <div>
-                              <dt>Monthly income</dt>
+                              <dt>Income this month</dt>
                               <dd>
                                 {formatCurrency(m.facts.incomeCents / 100)}
                               </dd>
                             </div>
                             <div>
-                              <dt>Monthly spending</dt>
+                              <dt>Spending this month</dt>
                               <dd>
                                 {formatCurrency(m.facts.spendingCents / 100)}
                               </dd>
                             </div>
                             <div>
-                              <dt>Monthly net</dt>
+                              <dt>Income minus spending</dt>
                               <dd>{formatCurrency(m.facts.netCents / 100)}</dd>
                             </div>
                           </dl>
@@ -343,8 +455,8 @@ export default function AssistantChat({
           {busy && (
             <p className="assistant-loading" role="status">
               {available && useModel
-                ? "Analyzing your finances…"
-                : "Reading your ledger…"}
+                ? "Thinking about your question…"
+                : "Checking your budget…"}
             </p>
           )}
           <div ref={end} />
@@ -370,6 +482,18 @@ export default function AssistantChat({
             maxLength={1200}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            readOnly={busy}
+            aria-describedby="assistant-compose-hint"
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                void send();
+              }
+            }}
             placeholder="Ask about your finances…"
           />
           <button
@@ -380,10 +504,12 @@ export default function AssistantChat({
             <ArrowUp size={21} />
           </button>
         </form>
+        <p id="assistant-compose-hint" className="assistant-disclaimer">
+          Enter to send · Shift+Enter for a new line.
+        </p>
         <p className="assistant-disclaimer">
-          Chat remembers up to eight recent questions in this view. AI
-          explanations can be incomplete; projections are conditional, not
-          guaranteed.
+          Chat remembers your last eight questions in this view. Estimates are
+          not guarantees.
         </p>
       </div>
       <aside className="assistant-settings" aria-label="Assistant settings">
@@ -391,8 +517,7 @@ export default function AssistantChat({
           <ShieldCheck size={19} /> Privacy & model
         </h3>
         <p>
-          Verified projections and local recommendations use your saved ledger
-          and run without an external AI service.
+          Your budget calculations work without sending data to an AI service.
         </p>
         <label className="assistant-opt-in">
           <input
@@ -404,7 +529,10 @@ export default function AssistantChat({
           Use external AI model
         </label>
         {!available ? (
-          <p>Optional AI model not configured. Local analytics is ready.</p>
+          <p>
+            AI is not set up yet. You can still calculate and review your
+            budget.
+          </p>
         ) : (
           <p>
             When enabled, your question, up to four recent questions, budget
@@ -414,7 +542,8 @@ export default function AssistantChat({
           </p>
         )}
         <div className="assistant-readonly">
-          <ShieldCheck size={16} /> Cannot modify your financial records.
+          <ShieldCheck size={16} /> Chat cannot change your budgets or
+          transactions.
         </div>
       </aside>
     </section>

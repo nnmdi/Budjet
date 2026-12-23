@@ -55,10 +55,7 @@ test("assistant facts reconcile posted money, compare full previous month and se
   assert.equal(f.scheduledSpendingCents, 5000);
   assert.equal(f.scheduledBalanceCents, 58500);
   assert.match(localAnswer("where did my spending go?", f), /Food: \$105.00/);
-  assert.match(
-    localAnswer("compare last month", f),
-    /full previous calendar month/,
-  );
+  assert.match(localAnswer("compare last month", f), /all of last month/);
   assert.match(localAnswer("savings goal", f), /\$365.00 remaining/);
   assert.match(localAnswer("forecast", f), /not a prediction/);
   assert.match(localAnswer("what if I spend $20?", f), /What-If Calculator/);
@@ -68,7 +65,7 @@ test("empty ledger never invents transactions or goals", () => {
   const f = assistantContext({ ...emptyLedger(), timeZone: "UTC" }, now);
   assert.equal(f.balanceCents, 0);
   assert.match(localAnswer("savings goals", f), /No savings goals/);
-  assert.match(localAnswer("spending", f), /No posted expenses/);
+  assert.match(localAnswer("spending", f), /No expenses recorded/);
 });
 test("optional model does not start without both configuration values; sends minimized aggregate context", async () => {
   assert.equal(createAssistantModel({ OPENAI_API_KEY: "test" }), undefined);
@@ -118,7 +115,10 @@ test("income-versus-spending starter answers the question using posted monthly c
   const f = assistantContext(fixture(), now);
   const positive = localAnswer(q, f);
   assert.match(positive, /No.*\$145.00/);
-  assert.match(positive, /posted income is \$250.00 and spending is \$105.00/);
+  assert.match(
+    positive,
+    /recorded income is \$250.00 and spending is \$105.00/,
+  );
   assert.match(
     localAnswer(q, {
       ...f,
@@ -142,6 +142,6 @@ test("income-versus-spending starter answers the question using posted monthly c
       q,
       assistantContext({ ...emptyLedger(), timeZone: "UTC" }, now),
     ),
-    /not enough recorded activity/,
+    /not enough activity/,
   );
 });

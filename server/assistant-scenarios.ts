@@ -6,6 +6,7 @@ import {
   type Ledger,
 } from "../src/domain/ledger";
 import type { AssistantContext } from "./assistant";
+import { formatLedgerDate } from "../src/utils";
 
 type Action = "save" | "income" | "expense";
 type Frequency =
@@ -23,7 +24,11 @@ type Scenario = {
 export type ScenarioResult = {
   kind: "clarification" | "projection";
   answer: string;
+  choices?: { label: string; question: string }[];
+  dateChoice?: { kind: "start" | "end"; min: string; max: string };
   projection?: {
+    action: Action;
+    separateSavings: boolean;
     asOf: string;
     through: string;
     firstOccurrence: string;
@@ -177,7 +182,7 @@ function build(
     (Object.keys(ledger.budgets).some(
       (n) => n.toLowerCase() === q.replace(/^["“]|["”]$/g, ""),
     ) ||
-      /^(?:what (?:about|if)|and\b|instead\b|actually\b|make it\b|change\b|\$|\d+ dollars?|bi[- ]?weekly\b|weekly\b|monthly\b|daily\b|yearly\b|every\b|starting\b|start\b|next pay(?:day|check)\b|my next pay(?:day|check)\b|i (?:get paid|am paid)\b|by\b|until\b|in \d|from\b|use\b|zero\b|new savings\b|today\b|tomorrow\b|\d{4}-\d{2}-\d{2}\b)/.test(
+      /^(?:what (?:about|if)|and\b|instead\b|actually\b|make it\b|change\b|\$|\d+ dollars?|bi[- ]?weekly\b|weekly\b|monthly\b|daily\b|yearly\b|once\b|every\b|starting\b|start\b|next pay(?:day|check)\b|my next pay(?:day|check)\b|i (?:get paid|am paid)\b|by\b|until\b|in \d|from\b|use\b|zero\b|new savings\b|today\b|tomorrow\b|\d{4}-\d{2}-\d{2}\b)/.test(
         q,
       )),
   );
@@ -251,7 +256,18 @@ function build(
       s.startingCents = 0;
       s.scope = undefined;
     }
-    const names = Object.keys(ledger.budgets).filter((name) => {
+    // A quick reply such as "weekly" must not silently select a budget
+    // with the same name. Users can explicitly name a budget with "use".
+    const controlReply =
+      follow &&
+      /^(?:once|weekly|biweekly|monthly|daily|yearly|in \d+ months?|starting (?:today|tomorrow|\d{4}-\d{2}-\d{2})|by \d{4}-\d{2}-\d{2})$/.test(
+        q,
+      );
+    const names = (
+      controlReply || (starting && !rest.trim())
+        ? []
+        : Object.keys(ledger.budgets)
+    ).filter((name) => {
       const escaped = name
         .toLowerCase()
         .replace(/[.*+?^$${}()|[\]\\]/g, "\\$&");
@@ -483,20 +499,30 @@ export function upcomingCashflowAnswer(
     const expenses = f.scheduledExpenseCents + f.recurringExpenseCents;
     const ending = balance + income - expenses;
     return [
-      `Recorded 30-day outlook through ${end}: expected recorded income ${fmt(income)}, expenses ${fmt(expenses)} (including recorded recurring items), and conditional ending balance ${fmt(ending)}.`,
+      `By ${formatLedgerDate(end)}, you could have ${fmt(ending)} left.`,
+      `Expected money in: ${fmt(income)}. Expected money out: ${fmt(expenses)}. This includes repeating bills and income you have recorded.`,
       `Scheduled transactions: ${fmt(f.scheduledIncomeCents)} income and ${fmt(f.scheduledExpenseCents)} expenses. Additional recurring items: ${fmt(f.recurringIncomeCents)} income and ${fmt(f.recurringExpenseCents)} expenses.`,
-      `${f.matchedOccurrences} possible duplicate bill occurrence(s) matched to scheduled transactions by date, budget, direction and amount; counted once. ${f.overdueBills} overdue recurring item(s) and their future repeats excluded until resolved.`,
-      "This assumes recorded items occur as scheduled. Unrecorded obligations, changed amounts and differently dated or unassigned overlaps are not accounted for; this is not a guaranteed forecast.",
+      ...(f.matchedOccurrences
+        ? [
+            `I counted ${f.matchedOccurrences} possible duplicate bill(s) only once because their date, budget, type and amount match a scheduled transaction.`,
+          ]
+        : []),
+      ...(f.overdueBills
+        ? [
+            `${f.overdueBills} overdue repeating bill or income item(s), including future repeats, are left out until you update their due dates.`,
+          ]
+        : []),
+      "This assumes the amounts and dates stay the same. It leaves out anything you have not recorded, and some bills may still overlap. This is an estimate, not a guarantee.",
     ].join("\n");
   } catch {
     return "The recorded 30-day outlook could not be calculated safely. Review scheduled transactions and recurring bills directly.";
   }
 }
 
-const clarify = (answer: string): ScenarioResult => ({
-  kind: "clarification",
-  answer,
-});
+const clarify = (
+  answer: string,
+  extras: Pick<ScenarioResult, "choices" | "dateChoice"> = {},
+): ScenarioResult => ({ kind: "clarification", answer, ...extras });
 
 // Read-only, deterministic, integer-cent calculations. History is replayed as user input,
 // never as financial facts. Current financial facts come exclusively from the fresh ledger.
@@ -516,19 +542,63 @@ export function scenarioAnswer(
     return clarify("How many dollars should I use for the scenario?");
   if (!s.frequency || s.frequency === "paycheck")
     return clarify(
-      "How often will that happen — once, weekly, biweekly or monthly? If it is every paycheck, what is your next payday (YYYY-MM-DD)?",
+      s.frequency === "paycheck"
+        ? "How often do you get paid? I'll ask for your next payday once we know."
+        : "How often will this happen?",
+      {
+        choices: [
+          ...(s.frequency === "paycheck"
+            ? []
+            : [{ label: "Just once", question: "once" }]),
+          { label: "Every week", question: "weekly" },
+          { label: "Every 2 weeks", question: "biweekly" },
+          { label: "Every month", question: "monthly" },
+          ...(s.frequency === "paycheck"
+            ? []
+            : [
+                { label: "Every day", question: "daily" },
+                { label: "Every year", question: "yearly" },
+              ]),
+        ],
+      },
     );
   if (s.action === "save" && s.startingCents === undefined && !s.scope)
     return clarify(
-      "Should I start a new savings goal from zero, use a custom starting amount, or use an existing budget? Reply “new savings”, “starting with $500”, or “use” followed by the budget name in quotes.",
+      "Are you starting a new savings goal, or adding to an existing budget? Tell me the budget name or say how much you're starting with (for example, “starting with $0”).",
+      { choices: [{ label: "Start from $0", question: "starting with $0" }] },
     );
   if (!s.end && s.frequency !== "once")
     return clarify(
-      "What date should I project through? For example, “by August 2027” or “by 2027-08-31”.",
+      "When would you like to know your balance? Choose a date or a time period.",
+      {
+        choices: [
+          { label: "In 1 month", question: "in 1 month" },
+          { label: "In 3 months", question: "in 3 months" },
+          { label: "In 6 months", question: "in 6 months" },
+        ],
+        dateChoice: { kind: "end", min: day, max: addDays(day, maxDays) },
+      },
     );
+  if (s.end && (s.end < day || s.end > addDays(day, maxDays)))
+    return clarify("Choose an end date between today and two years from now.", {
+      dateChoice: { kind: "end", min: day, max: addDays(day, maxDays) },
+    });
   if (s.frequency !== "once" && !s.start)
     return clarify(
-      "When is the first contribution, payment or deposit? Reply “starting YYYY-MM-DD” (or “starting today”).",
+      s.action === "save"
+        ? "When will you make your first contribution?"
+        : s.action === "income"
+          ? "When will you first receive the money?"
+          : "When will you make the first payment?",
+      {
+        choices: [
+          { label: "Today", question: "starting today" },
+          ...(addDays(day, 1) <= s.end!
+            ? [{ label: "Tomorrow", question: "starting tomorrow" }]
+            : []),
+        ],
+        dateChoice: { kind: "start", min: day, max: s.end! },
+      },
     );
   const end = s.end ?? s.start ?? day;
   const first = s.start ?? end;
@@ -634,6 +704,8 @@ export function scenarioAnswer(
         `${flow.unassignedBills} unassigned recurring item(s) excluded from the selected budget.`,
       );
     const projection = {
+      action: s.action,
+      separateSavings: separate,
       asOf: day,
       through: end,
       firstOccurrence: first,
@@ -648,14 +720,14 @@ export function scenarioAnswer(
       assumptions,
     };
     const answer = [
-      `${scope} · through ${end}`,
-      `Starting balance: ${fmt(openingCents)}. Baseline without your proposed change: ${fmt(baselineCents)}.`,
-      `${occurrences} ${s.frequency === "once" ? "one-time" : s.frequency.toLowerCase()} occurrence(s), first on ${first}.`,
+      `${scope} · through ${formatLedgerDate(end)}`,
+      `Starting balance: ${fmt(openingCents)}. Balance if you make no change: ${fmt(baselineCents)}.`,
+      `Number of planned changes: ${occurrences}; first on ${formatLedgerDate(first)}.`,
       ...alternatives.map(
         (a) =>
-          `${s.action === "save" ? "Saving" : s.action === "income" ? "Receiving" : "Spending"} ${fmt(a.amountCents)} per occurrence changes the balance by ${fmt(a.changeCents)} → projected ${fmt(a.projectedCents)}.` +
+          `${s.action === "save" ? "Saving" : s.action === "income" ? "Receiving" : "Spending"} ${fmt(a.amountCents)} each time changes the balance by ${fmt(a.changeCents)} → projected ${fmt(a.projectedCents)}.` +
           (goalCents !== null
-            ? ` Goal gap: ${fmt(Math.max(0, goalCents - a.projectedCents))}.`
+            ? ` Still needed to reach your goal: ${fmt(Math.max(0, goalCents - a.projectedCents))}.`
             : "") +
           (a.projectedCents < 0
             ? " This scenario has a projected shortfall."
@@ -698,19 +770,19 @@ export function recommendationAnswer(
   if (top && f.spendingCents > 0) {
     const share = Math.round((top.spentCents / f.spendingCents) * 100);
     lines.push(
-      `Review ${top.name} first: ${fmt(top.spentCents)} of posted spending this month (${share}%). It is your largest recorded category, not necessarily discretionary. Which costs are flexible?`,
+      `Start with ${top.name}: you recorded ${fmt(top.spentCents)} there this month (${share}% of spending). It is your biggest spending category, but some of those costs may be essential.`,
     );
   } else
     lines.push(
-      "There is no posted spending this month to analyze. Record expenses before drawing conclusions about habits.",
+      "You haven’t recorded any spending this month. Add your expenses first so I can spot patterns.",
     );
   if (f.netCents < 0)
     lines.push(
-      `Recorded monthly outflow exceeds inflow by ${fmt(-f.netCents)}. Review upcoming obligations before setting aside extra money; opening balances are not income.`,
+      `You have spent ${fmt(-f.netCents)} more than you earned this month. Check upcoming bills before saving extra money. Your starting balance is not income.`,
     );
   else if (f.netCents > 0)
     lines.push(
-      `Recorded monthly net cash flow is ${fmt(f.netCents)} so far. Keep upcoming commitments in mind before allocating that surplus.`,
+      `You have earned ${fmt(f.netCents)} more than you spent this month. Check upcoming bills before deciding what to save.`,
     );
   const goals = f.budgets
     .filter((b) => b.goalCents !== null && b.goalCents > b.balanceCents)
@@ -719,10 +791,10 @@ export function recommendationAnswer(
     );
   if (goals.length)
     lines.push(
-      `${goals[0].name} has a remaining target of ${fmt(goals[0].goalCents! - goals[0].balanceCents)}. What deadline and contribution frequency work for you? I can calculate alternatives.`,
+      `${goals[0].name} needs another ${fmt(goals[0].goalCents! - goals[0].balanceCents)} to reach your goal.`,
     );
   lines.push(
-    "These suggestions use recorded data only, not a complete view of your obligations. Tell me your priority or a specific hypothetical change.",
+    "I only know what you have recorded. Would you like to focus on saving more or reducing spending?",
   );
   return lines.join("\n");
 }

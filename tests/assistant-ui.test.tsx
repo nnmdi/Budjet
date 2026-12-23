@@ -110,11 +110,11 @@ test("scenario UI leads with the AI interpretation and keeps exact results visib
     assert.match(preview.textContent!, /\$450.00/);
     assert.match(preview.textContent!, /\$600.00/);
     const disclosure = view
-      .getByText("Verified calculation & assumptions")
+      .getByText("How we calculated this")
       .closest("details")!;
     assert.equal(disclosure.open, false);
     assert.match(disclosure.textContent!, /Assumes three contributions/);
-    assert.match(disclosure.textContent!, /Projection breakdown/);
+    assert.match(disclosure.textContent!, /Calculation details/);
   } finally {
     globalThis.fetch = native;
   }
@@ -164,14 +164,14 @@ test("recommendation interpretation is primary while verified analysis is initia
       null,
     );
     const disclosure = view
-      .getByText("Verified analysis & ledger figures")
+      .getByText("See the budget analysis and numbers")
       .closest("details")!;
     assert.equal(disclosure.open, false);
     assert.match(
       disclosure.textContent!,
       /Verified local spending is \$105.00/,
     );
-    assert.match(disclosure.textContent!, /Monthly spending/);
+    assert.match(disclosure.textContent!, /Spending this month/);
     disclosure.open = true;
     assert.ok(disclosure.open);
   } finally {
@@ -179,7 +179,7 @@ test("recommendation interpretation is primary while verified analysis is initia
   }
 });
 
-test("local result remains primary if interpretation is unavailable", async () => {
+test("local estimated balance remains visible if interpretation is unavailable", async () => {
   const native = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).endsWith("/status"))
@@ -218,13 +218,10 @@ test("local result remains primary if interpretation is unavailable", async () =
     await waitFor(() =>
       assert.ok(view.getByText("Verified calculation: $480.00.")),
     );
-    assert.equal(
-      view.getByText("Verified calculation: $480.00.").closest("details"),
-      null,
-    );
+    assert.equal(view.getByText("$480.00").closest("details"), null);
     assert.ok(
       view.getByText(
-        "AI interpretation unavailable. Showing verified local analysis.",
+        "AI is unavailable right now. Your budget calculation is still available.",
       ),
     );
     assert.equal(view.queryByText("AI assistant"), null);
@@ -258,6 +255,68 @@ test("all researched starter questions are grouped and submit the exact question
       }
     }
     assert.equal(calls.length, 8);
+  } finally {
+    globalThis.fetch = native;
+  }
+});
+
+test("quick replies and calendar control send supported follow-ups; keyboard sends a new question", async () => {
+  const native = globalThis.fetch;
+  const calls: any[] = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: false }));
+    calls.push(JSON.parse(String(opts?.body)));
+    const result =
+      calls.length === 1
+        ? {
+            answer: "How often?",
+            scenarioKind: "clarification",
+            choices: [{ label: "Every 2 weeks", question: "biweekly" }],
+          }
+        : calls.length === 2
+          ? {
+              answer: "Choose a date.",
+              scenarioKind: "clarification",
+              dateChoice: {
+                kind: "start",
+                min: "2026-12-23",
+                max: "2027-01-20",
+              },
+            }
+          : { answer: "Done", mode: "local" };
+    return new Response(JSON.stringify(result));
+  };
+  try {
+    const view = render(<AssistantChat enabled shared={false} />);
+    const input = view.getByLabelText("Ask about your finances");
+    fireEvent.change(input, { target: { value: "Save $50" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    assert.equal(calls.length, 0);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      assert.ok(view.getByRole("button", { name: "Every 2 weeks" })),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Every 2 weeks" }));
+    await waitFor(() => assert.ok(view.getByLabelText("First date")));
+    assert.equal(view.queryByRole("button", { name: "Every 2 weeks" }), null);
+    const dateButton = view.getByRole("button", {
+      name: "Use this date",
+    }) as HTMLButtonElement;
+    assert.equal(dateButton.disabled, true);
+    fireEvent.change(view.getByLabelText("First date"), {
+      target: { value: "2027-01-25" },
+    });
+    assert.equal(dateButton.disabled, true);
+    fireEvent.change(view.getByLabelText("First date"), {
+      target: { value: "2026-12-30" },
+    });
+    assert.equal(dateButton.disabled, false);
+    fireEvent.click(dateButton);
+    await waitFor(() => assert.ok(view.getByText("Done")));
+    assert.equal(calls[2].question, "starting 2026-12-30");
+    assert.deepEqual(calls[2].previousQuestions, ["Save $50", "biweekly"]);
+    assert.equal(calls[2].useModel, false);
   } finally {
     globalThis.fetch = native;
   }

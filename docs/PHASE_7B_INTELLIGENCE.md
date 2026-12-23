@@ -26,7 +26,6 @@ The AI is prompted to interpret rather than repeat those figures. If no
 interpretation is available, the local answer remains the primary message.
 Consent and the read-only data flow are unchanged.
 
-
 ## Examples (use your own budget names and future dates)
 
 - If I save $150 every paycheck, how much will I have by August?
@@ -99,3 +98,11 @@ Remaining: real provider acceptance and billing/consent if enabled, persistent
 conversation memory if desired, broader scenario parsing, time-series forecasts
 with evaluation/backtesting and empirically supported uncertainty, Plaid sandbox
 and text-to-speech. Deploy to production only after acceptance.
+
+### Assistant usability refinements
+
+- Local answers and optional AI interpretations use everyday language and lead with the practical takeaway. The model is asked to explain unfamiliar financial terms, keep paragraphs short, and ask one follow-up at a time.
+- Both local and AI-backed projections prominently show the calculated balance, selected scope and readable end date, comparison amounts, balance without the change, and any savings goal gap. The original deterministic calculation and assumptions stay in an expandable section. Negative balances, excluded overdue items, and funding/timing caveats remain visible.
+- Deterministic clarification responses may contain quick replies (frequency, starting at zero, common horizons) and a bounded native date selection. These controls submit ordinary supported follow-up questions, reuse conversation history, and never write to a budget. The server independently validates the scenario and does not call the model for clarification.
+- Desktop keyboard shortcuts: Enter sends; Shift+Enter adds a line. Clear labels, visible keyboard focus, larger controls and wrapping date/frequency choices support narrow displays.
+- The existing opt-in for the external AI model remains off by default; the financial engine still works without a model, and API limits and personal-workspace restrictions are unchanged. The interface does not guarantee affordability or future outcomes.
