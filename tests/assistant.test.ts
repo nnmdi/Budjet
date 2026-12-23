@@ -112,3 +112,36 @@ test("optional model does not start without both configuration values; sends min
   );
   assert.equal(calls, 1);
 });
+
+test("income-versus-spending starter answers the question using posted monthly cash flow", () => {
+  const q = "Am I spending more than I earn this month?";
+  const f = assistantContext(fixture(), now);
+  const positive = localAnswer(q, f);
+  assert.match(positive, /No.*\$145.00/);
+  assert.match(positive, /posted income is \$250.00 and spending is \$105.00/);
+  assert.match(
+    localAnswer(q, {
+      ...f,
+      incomeCents: 10000,
+      spendingCents: 10500,
+      netCents: -500,
+    }),
+    /Yes.*\$5.00/,
+  );
+  assert.match(
+    localAnswer(q, {
+      ...f,
+      incomeCents: 10000,
+      spendingCents: 10000,
+      netCents: 0,
+    }),
+    /are equal/,
+  );
+  assert.match(
+    localAnswer(
+      q,
+      assistantContext({ ...emptyLedger(), timeZone: "UTC" }, now),
+    ),
+    /not enough recorded activity/,
+  );
+});

@@ -110,6 +110,17 @@ export function localAnswer(question: string, f: AssistantContext): string {
   if (/\b(week|weekly)\b/.test(q)) {
     return `From ${f.week.start} through ${f.day}, posted income is ${money(f.week.incomeCents)}, spending is ${money(f.week.spendingCents)}, and net cash flow is ${money(f.week.netCents)}.`;
   }
+  if (/\bspend(?:ing)? more than (?:i |we )?(?:earn|make)\b/.test(q)) {
+    const assessment =
+      f.incomeCents === 0 && f.spendingCents === 0
+        ? "No income or spending has been posted this month, so there is not enough recorded activity to assess."
+        : f.netCents < 0
+          ? `Yes. Recorded expenses exceed recorded income by ${money(-f.netCents)}.`
+          : f.netCents > 0
+            ? `No. Recorded income exceeds recorded expenses by ${money(f.netCents)}.`
+            : "Recorded income and expenses are equal.";
+    return `${assessment} Through ${f.day}, posted income is ${money(f.incomeCents)} and spending is ${money(f.spendingCents)}. Opening balances are not income. This covers posted activity this month only, not unrecorded or future obligations.`;
+  }
   if (/\b(spending|spent|expenses|expense|spend|where)\b/.test(q)) {
     const top = [...f.budgets]
       .filter((b) => b.spentCents > 0)

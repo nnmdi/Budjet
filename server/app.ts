@@ -9,7 +9,12 @@ import {
   localAnswer,
   type AssistantModel,
 } from "./assistant";
-import { scenarioAnswer, recommendationAnswer } from "./assistant-scenarios";
+import {
+  scenarioAnswer,
+  recommendationAnswer,
+  upcomingCashflowAnswer,
+} from "./assistant-scenarios";
+import { isAssistantStarter } from "../src/domain/assistant-prompts";
 
 export function createApp(
   store: {
@@ -360,14 +365,24 @@ export function createApp(
         snapshot.ledger,
         now,
       );
-      const recommendation = scenario
+      const outlook = scenario
         ? undefined
-        : recommendationAnswer(question, facts);
+        : upcomingCashflowAnswer(question, snapshot.ledger, now);
+      const recommendation =
+        scenario || outlook ? undefined : recommendationAnswer(question, facts);
       const answer =
-        scenario?.answer ?? recommendation ?? localAnswer(question, facts);
+        scenario?.answer ??
+        outlook ??
+        recommendation ??
+        localAnswer(question, facts);
       // A verified calculation or clarification must never be replaced by model prose.
       const verifiedAnalysis =
-        scenario?.kind === "projection" || recommendation ? answer : undefined;
+        scenario?.kind === "projection" ||
+        outlook ||
+        recommendation ||
+        (!scenario && isAssistantStarter(question))
+          ? answer
+          : undefined;
       const sendToModel = body.useModel && scenario?.kind !== "clarification";
       let interpretationUnavailable = false;
       if (sendToModel && !options.assistantModel && !verifiedAnalysis)

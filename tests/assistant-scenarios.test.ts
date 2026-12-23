@@ -3,8 +3,13 @@ import { test } from "node:test";
 import {
   scenarioAnswer,
   recommendationAnswer,
+  upcomingCashflowAnswer,
 } from "../server/assistant-scenarios";
-import { assistantContext } from "../server/assistant";
+import { assistantContext, localAnswer } from "../server/assistant";
+import {
+  assistantStarterGroups,
+  isAssistantStarter,
+} from "../src/domain/assistant-prompts";
 import {
   createBudget,
   emptyLedger,
@@ -229,5 +234,55 @@ test("a payday-frequency reply is not mistaken for a new income scenario", () =>
     projection("my next payday is 2026-12-30", [q, future, "new savings"])
       .alternatives[0].projectedCents,
     240000,
+  );
+});
+
+test("all researched starters have a meaningful deterministic response or clarification", () => {
+  const ledger = fixture();
+  const f = assistantContext(ledger, now);
+  const checks = [
+    /No.*\$100.00|Yes.*\$100.00/,
+    /expected recorded income \$600.00, expenses \$309.99/,
+    /Living: \$100.00/,
+    /full previous calendar month/,
+    /Savings: \$500.00 of \$2,000.00/,
+    /next payday/i,
+    /largest recorded category/,
+    /projected \$1,300.00/,
+  ];
+  const questions = assistantStarterGroups.flatMap((group) => group.questions);
+  assert.equal(questions.length, checks.length);
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const scenario = scenarioAnswer(q, [], ledger, now);
+    const answer =
+      scenario?.answer ??
+      upcomingCashflowAnswer(q, ledger, now) ??
+      recommendationAnswer(q, f) ??
+      localAnswer(q, f);
+    assert.ok(isAssistantStarter(q));
+    assert.match(answer, checks[i], q);
+  }
+  assert.equal(isAssistantStarter("not a suggested question"), false);
+});
+
+test("30-day bills and income outlook includes recurring items only once and reports overdue exclusions", () => {
+  const ledger = fixture();
+  const before = structuredClone(ledger);
+  const answer = upcomingCashflowAnswer(
+    "How much income and bill payments should I expect in the next 30 days?",
+    ledger,
+    now,
+  )!;
+  assert.match(answer, /through 2027-01-22/);
+  assert.match(answer, /expected recorded income \$600.00, expenses \$309.99/);
+  assert.match(answer, /conditional ending balance \$1,690.01/);
+  assert.match(answer, /1 possible duplicate bill occurrence/);
+  assert.match(answer, /1 overdue recurring item/);
+  assert.match(answer, /not a guaranteed forecast/);
+  assert.deepEqual(ledger, before);
+  assert.equal(
+    upcomingCashflowAnswer("What is my balance today?", ledger, now),
+    undefined,
   );
 });

@@ -4,6 +4,7 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { render, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import AssistantChat from "../src/components/AssistantChat";
+import { assistantStarterGroups } from "../src/domain/assistant-prompts";
 afterEach(cleanup);
 test("assistant UI defaults to local analytics, supports explicit model opt-in and clearing chat", async () => {
   const native = globalThis.fetch;
@@ -30,7 +31,9 @@ test("assistant UI defaults to local analytics, supports explicit model opt-in a
       ),
     );
     fireEvent.click(
-      view.getByRole("button", { name: "Summarize my finances this month" }),
+      view.getByRole("button", {
+        name: "Am I spending more than I earn this month?",
+      }),
     );
     await waitFor(() => assert.ok(view.getByText("Verified answer")));
     assert.equal(calls[0].useModel, false);
@@ -44,7 +47,7 @@ test("assistant UI defaults to local analytics, supports explicit model opt-in a
     );
     assert.equal(calls[1].useModel, true);
     assert.deepEqual(calls[1].previousQuestions, [
-      "Summarize my finances this month",
+      "Am I spending more than I earn this month?",
     ]);
     fireEvent.click(view.getByRole("button", { name: "Clear chat" }));
     assert.equal(view.queryByText("Verified answer"), null);
@@ -225,6 +228,36 @@ test("local result remains primary if interpretation is unavailable", async () =
       ),
     );
     assert.equal(view.queryByText("AI assistant"), null);
+  } finally {
+    globalThis.fetch = native;
+  }
+});
+
+test("all researched starter questions are grouped and submit the exact question without model opt-in", async () => {
+  const native = globalThis.fetch;
+  const calls: any[] = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: false }));
+    calls.push(JSON.parse(String(opts?.body)));
+    return new Response(
+      JSON.stringify({ answer: "Local result", mode: "local" }),
+    );
+  };
+  try {
+    const view = render(<AssistantChat enabled={true} shared={false} />);
+    for (const group of assistantStarterGroups) {
+      assert.ok(view.getByRole("region", { name: group.title }));
+      for (const q of group.questions) {
+        fireEvent.click(view.getByRole("button", { name: q }));
+        await waitFor(() => assert.ok(view.getByText("Local result")));
+        assert.equal(calls.at(-1).question, q);
+        assert.equal(calls.at(-1).useModel, false);
+        fireEvent.click(view.getByRole("button", { name: "Clear chat" }));
+        assert.equal(view.queryByText("Local result"), null);
+      }
+    }
+    assert.equal(calls.length, 8);
   } finally {
     globalThis.fetch = native;
   }

@@ -448,6 +448,51 @@ function baseline(ledger: Ledger, day: string, end: string, scope?: string) {
     unassignedBills,
   };
 }
+// Separate forward-looking question for recorded commitments, without
+// inventing a proposed expense or asking the user to specify an amount.
+export function upcomingCashflowAnswer(
+  question: string,
+  ledger: Ledger,
+  now = new Date(),
+): string | undefined {
+  if (
+    !/\bnext 30 days\b/i.test(question) ||
+    !/\bbills?\b/i.test(question) ||
+    !/\b(?:coming|due|upcoming|income|cash flow)\b/i.test(question)
+  )
+    return undefined;
+  const day = todayIn(ledger.timeZone, now);
+  const end = addDays(day, 30);
+  try {
+    const f = baseline(ledger, day, end);
+    const balance = Object.values(ledger.budgets).reduce(
+      (total, b) => total + cents(b.balance),
+      0,
+    );
+    if (
+      !Number.isSafeInteger(
+        Math.abs(balance) +
+          f.scheduledIncomeCents +
+          f.scheduledExpenseCents +
+          f.recurringIncomeCents +
+          f.recurringExpenseCents,
+      )
+    )
+      throw new Error("Outlook exceeds safe calculation limits.");
+    const income = f.scheduledIncomeCents + f.recurringIncomeCents;
+    const expenses = f.scheduledExpenseCents + f.recurringExpenseCents;
+    const ending = balance + income - expenses;
+    return [
+      `Recorded 30-day outlook through ${end}: expected recorded income ${fmt(income)}, expenses ${fmt(expenses)} (including recorded recurring items), and conditional ending balance ${fmt(ending)}.`,
+      `Scheduled transactions: ${fmt(f.scheduledIncomeCents)} income and ${fmt(f.scheduledExpenseCents)} expenses. Additional recurring items: ${fmt(f.recurringIncomeCents)} income and ${fmt(f.recurringExpenseCents)} expenses.`,
+      `${f.matchedOccurrences} possible duplicate bill occurrence(s) matched to scheduled transactions by date, budget, direction and amount; counted once. ${f.overdueBills} overdue recurring item(s) and their future repeats excluded until resolved.`,
+      "This assumes recorded items occur as scheduled. Unrecorded obligations, changed amounts and differently dated or unassigned overlaps are not accounted for; this is not a guaranteed forecast.",
+    ].join("\n");
+  } catch {
+    return "The recorded 30-day outlook could not be calculated safely. Review scheduled transactions and recurring bills directly.";
+  }
+}
+
 const clarify = (answer: string): ScenarioResult => ({
   kind: "clarification",
   answer,

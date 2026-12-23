@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { request } from "../hooks/useWorkspace";
+import { assistantStarterGroups } from "../domain/assistant-prompts";
 import { formatCurrency, formatLedgerDate } from "../utils";
 
 type Message = {
@@ -35,15 +36,6 @@ type Message = {
     netCents: number;
   };
 };
-const prompts = [
-  "Summarize my finances this month",
-  "Where did most of my money go?",
-  "Compare spending with last month",
-  "How are my savings goals doing?",
-  "What is my scheduled balance in the next 30 days?",
-  "If I save $150 every paycheck, how much will I have by August?",
-  "What spending habits should I improve?",
-];
 export default function AssistantChat({
   enabled,
   shared,
@@ -59,6 +51,7 @@ export default function AssistantChat({
   const [useModel, setUseModel] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const active = enabled && !shared;
   useEffect(() => {
     if (!active) return;
@@ -73,7 +66,9 @@ export default function AssistantChat({
     };
   }, [active]);
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    if (history.length || busy)
+      end.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    else if (log.current) log.current.scrollTop = 0;
   }, [history, busy]);
   async function send(question = draft) {
     const clean = question.trim();
@@ -173,6 +168,7 @@ export default function AssistantChat({
           </button>
         </header>
         <div
+          ref={log}
           className="assistant-messages"
           role="log"
           aria-live="polite"
@@ -182,21 +178,29 @@ export default function AssistantChat({
             <div className="assistant-welcome">
               <MessageCircle size={27} aria-hidden="true" />
               <h3>What would you like to know about your money?</h3>
-              <p>
-                Ask about your money, compare hypothetical choices and build
-                savings projections.
-              </p>
+              <p>Choose a question or ask about your own situation.</p>
               <div className="assistant-prompts">
-                {prompts.map((q) => (
-                  <button
-                    type="button"
-                    key={q}
-                    onClick={() => void send(q)}
-                    disabled={busy}
+                {assistantStarterGroups.map((group) => (
+                  <section
+                    key={group.title}
+                    className="assistant-prompt-group"
+                    aria-label={group.title}
                   >
-                    {q}
-                    <ArrowUp size={16} aria-hidden="true" />
-                  </button>
+                    <h4>{group.title}</h4>
+                    <div className="assistant-prompt-items">
+                      {group.questions.map((q) => (
+                        <button
+                          type="button"
+                          key={q}
+                          onClick={() => void send(q)}
+                          disabled={busy}
+                        >
+                          {q}
+                          <ArrowUp size={16} aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             </div>

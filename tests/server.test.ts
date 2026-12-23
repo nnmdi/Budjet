@@ -284,11 +284,17 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     let calls = 0;
     const app = createApp(s, {
       origin: "https://cash.example",
-      assistantModel: async ({ facts, verifiedAnalysis }) => {
+      assistantModel: async ({ facts, verifiedAnalysis, question }) => {
         calls++;
         assert.equal(facts.balanceCents, 50000);
         assert.ok(!JSON.stringify(facts).includes("B private budget"));
-        if (verifiedAnalysis) assert.match(verifiedAnalysis, /\$480.00/);
+        if (verifiedAnalysis && question === "What if I spend $20?")
+          assert.match(verifiedAnalysis, /\$480.00/);
+        if (question === "Am I spending more than I earn this month?")
+          assert.match(
+            verifiedAnalysis!,
+            /No income or spending has been posted/,
+          );
         return "Fictional model response";
       },
     });
@@ -375,6 +381,21 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     );
     assert.equal(clarification.data.scenarioKind, "clarification");
     assert.equal(calls, 2);
+    const starter = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: "Am I spending more than I earn this month?",
+        useModel: true,
+      },
+      cookie,
+    );
+    assert.equal(starter.status, 200);
+    assert.equal(starter.data.mode, "local");
+    assert.match(starter.data.answer, /No income or spending has been posted/);
+    assert.equal(starter.data.interpretation, "Fictional model response");
+    assert.equal(calls, 3);
     assert.deepEqual(s.read(key, a.id), before);
     const failingModel = createApp(s, {
       origin: "https://cash.example",
