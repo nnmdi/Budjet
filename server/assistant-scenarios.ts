@@ -5,7 +5,7 @@ import {
   todayIn,
   type Ledger,
 } from "../src/domain/ledger";
-import type { AssistantContext } from "./assistant";
+import { splitAssistantQuestions, type AssistantContext } from "./assistant";
 import { formatLedgerDate } from "../src/utils";
 
 type Action = "save" | "income" | "expense";
@@ -112,7 +112,7 @@ function parseDate(raw: string, day: string): string {
 }
 function findFrequency(q: string): Frequency | undefined {
   if (
-    /\b(?:twice a month|semi[- ]?monthly|every (?:other|2) weeks?|bi[- ]?weekly|fortnightly)\b/.test(
+    /\b(?:twice a month|semi[- ]?monthly|every (?:other|2|two) weeks?|bi[- ]?weekly|fortnightly)\b/.test(
       q,
     )
   ) {
@@ -162,6 +162,7 @@ function build(
   ledger: Ledger,
   day: string,
 ): Scenario | undefined {
+  if (splitAssistantQuestions(qRaw)) return undefined;
   const q = qRaw.toLowerCase().trim();
   const action = actionOf(q);
   const hasMoney = /\$\s*\d|\b\d[\d,.]*\s+dollars?\b/.test(q);

@@ -106,3 +106,8 @@ and text-to-speech. Deploy to production only after acceptance.
 - Deterministic clarification responses may contain quick replies (frequency, starting at zero, common horizons) and a bounded native date selection. These controls submit ordinary supported follow-up questions, reuse conversation history, and never write to a budget. The server independently validates the scenario and does not call the model for clarification.
 - Desktop keyboard shortcuts: Enter sends; Shift+Enter adds a line. Clear labels, visible keyboard focus, larger controls and wrapping date/frequency choices support narrow displays.
 - The existing opt-in for the external AI model remains off by default; the financial engine still works without a model, and API limits and personal-workspace restrictions are unchanged. The interface does not guarantee affordability or future outcomes.
+
+### Manual test follow-up
+
+- Accept the natural-language cadence "every two weeks" as every 14 days. Compare two saving amounts using the existing exact-cent engine.
+- Independent questions on separate lines (up to eight, each ending in a question mark, optional list markers) are answered individually from one ledger snapshot. A mixed list asks users to submit what-if scenarios separately, avoiding ambiguous scenario memory. The model is called at most once for an opted-in list and cannot replace the individual calculated answers.

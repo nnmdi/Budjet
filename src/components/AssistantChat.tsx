@@ -14,6 +14,7 @@ import { formatCurrency, formatLedgerDate } from "../utils";
 type Message = {
   role: "user" | "assistant";
   text: string;
+  batchAnswers?: { question: string; answer: string }[];
   mode?: "local" | "ai";
   asOf?: string;
   interpretation?: string;
@@ -129,6 +130,7 @@ export default function AssistantChat({
               interpretationUnavailable: reply.interpretationUnavailable,
               scenarioKind: reply.scenarioKind,
               projection: reply.projection,
+              batchAnswers: reply.batchAnswers,
               choices: reply.choices,
               dateChoice: reply.dateChoice,
               facts: reply.facts,
@@ -254,10 +256,32 @@ export default function AssistantChat({
                           : "Budget assistant"}
                   {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
                 </span>
-                {(m.interpretation || !m.projection) && (
-                  <p className="assistant-answer">
-                    {m.interpretation ?? m.text}
-                  </p>
+                {m.batchAnswers ? (
+                  <section
+                    aria-label="Answers to your questions"
+                    className="assistant-batch"
+                  >
+                    {m.batchAnswers.map((item, index) => (
+                      <div className="assistant-batch-item" key={index}>
+                        <h4>
+                          {index + 1}. {item.question}
+                        </h4>
+                        <p className="assistant-answer">{item.answer}</p>
+                      </div>
+                    ))}
+                    {m.interpretation && (
+                      <div className="assistant-batch-item">
+                        <h4>AI summary</h4>
+                        <p className="assistant-answer">{m.interpretation}</p>
+                      </div>
+                    )}
+                  </section>
+                ) : (
+                  (m.interpretation || !m.projection) && (
+                    <p className="assistant-answer">
+                      {m.interpretation ?? m.text}
+                    </p>
+                  )
                 )}
                 {m.projection && (
                   <section
@@ -411,12 +435,13 @@ export default function AssistantChat({
                       />
                     </summary>
                     <div className="assistant-evidence-content">
-                      {(hasInterpretation || m.projection) && (
-                        <>
-                          {m.projection && <h4>Calculation details</h4>}
-                          <p>{m.text}</p>
-                        </>
-                      )}
+                      {!m.batchAnswers &&
+                        (hasInterpretation || m.projection) && (
+                          <>
+                            {m.projection && <h4>Calculation details</h4>}
+                            <p>{m.text}</p>
+                          </>
+                        )}
                       {m.facts && (
                         <>
                           <h4>Your current budget numbers</h4>

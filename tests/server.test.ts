@@ -444,3 +444,91 @@ test("assistant authenticates, isolates personal data, requires model opt-in, an
     s.close();
   }
 });
+
+test("multiple budget questions receive separate answers from the same ledger snapshot; model opt-in is honored once", async () => {
+  const s = new Store(":memory:");
+  try {
+    const a = await account(s, "assistant-batch@example.test");
+    const key = `personal:${a.id}`;
+    const ledger = createBudget(emptyLedger(), "Test budget", 500, "batch");
+    ledger.budgets["Test budget"].targetBalance = 1000;
+    s.write(key, a.id, ledger, 1);
+    const cookie = `cashdiet_session=${s.session(a.id)}`;
+    const initial = s.read(key, a.id);
+    let calls = 0;
+    const app = createApp(s, {
+      origin: "https://cash.example",
+      assistantModel: async ({ verifiedAnalysis }) => {
+        calls++;
+        assert.match(
+          verifiedAnalysis!,
+          /1\. How much money do I currently have/,
+        );
+        assert.match(
+          verifiedAnalysis!,
+          /4\. How close am I to reaching my savings goals/,
+        );
+        return "Brief summary";
+      },
+    });
+    const question = [
+      "1. How much money do I currently have?",
+      "2. Am I spending more than I earn this month?",
+      "3. Where am I spending the most money?",
+      "4. How close am I to reaching my savings goals?",
+    ].join("\n");
+    const local = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      { question, useModel: false },
+      cookie,
+    );
+    assert.equal(local.status, 200);
+    assert.equal(local.data.batchAnswers.length, 4);
+    assert.match(local.data.batchAnswers[0].answer, /\$500.00 recorded/);
+    assert.match(local.data.batchAnswers[1].answer, /not enough activity/);
+    assert.match(local.data.batchAnswers[2].answer, /No expenses recorded/);
+    assert.match(local.data.batchAnswers[3].answer, /\$500.00 remaining/);
+    assert.equal(calls, 0);
+    const ai = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      { question, useModel: true },
+      cookie,
+    );
+    assert.equal(ai.status, 200);
+    assert.deepEqual(ai.data.batchAnswers, local.data.batchAnswers);
+    assert.equal(ai.data.interpretation, "Brief summary");
+    assert.equal(calls, 1);
+    const mixed = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: "What if I spend $20?\nHow much money do I currently have?",
+        useModel: false,
+      },
+      cookie,
+    );
+    assert.equal(mixed.status, 200);
+    assert.match(mixed.data.batchAnswers[0].answer, /on its own/);
+    assert.match(mixed.data.batchAnswers[1].answer, /\$500.00 recorded/);
+    assert.equal(mixed.data.projection, undefined);
+    const many = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      {
+        question: Array(9).fill("What is my balance?").join("\n"),
+        useModel: false,
+      },
+      cookie,
+    );
+    assert.equal(many.status, 400);
+    assert.deepEqual(s.read(key, a.id), initial);
+  } finally {
+    s.close();
+  }
+});

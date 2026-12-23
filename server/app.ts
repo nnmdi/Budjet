@@ -7,6 +7,7 @@ import { AppError, Store } from "./store";
 import {
   assistantContext,
   localAnswer,
+  splitAssistantQuestions,
   type AssistantModel,
 } from "./assistant";
 import {
@@ -359,24 +360,44 @@ export function createApp(
       const now = new Date();
       const facts = assistantContext(snapshot.ledger, now);
       const question = body.question.trim();
-      const scenario = scenarioAnswer(
-        question,
-        body.previousQuestions || [],
-        snapshot.ledger,
-        now,
-      );
-      const outlook = scenario
+      const individualQuestions = splitAssistantQuestions(question);
+      if (individualQuestions && individualQuestions.length > 8)
+        throw new AppError(400, "Send up to eight questions at a time.");
+      const batchAnswers = individualQuestions?.map((q) => ({
+        question: q,
+        answer: scenarioAnswer(q, [], snapshot.ledger, now)
+          ? "Send this what-if question on its own so I can ask any follow-up questions and calculate it correctly."
+          : (upcomingCashflowAnswer(q, snapshot.ledger, now) ??
+            recommendationAnswer(q, facts) ??
+            localAnswer(q, facts)),
+      }));
+      const scenario = batchAnswers
         ? undefined
-        : upcomingCashflowAnswer(question, snapshot.ledger, now);
+        : scenarioAnswer(
+            question,
+            body.previousQuestions || [],
+            snapshot.ledger,
+            now,
+          );
+      const outlook =
+        batchAnswers || scenario
+          ? undefined
+          : upcomingCashflowAnswer(question, snapshot.ledger, now);
       const recommendation =
-        scenario || outlook ? undefined : recommendationAnswer(question, facts);
+        batchAnswers || scenario || outlook
+          ? undefined
+          : recommendationAnswer(question, facts);
       const answer =
+        batchAnswers
+          ?.map((a, i) => `${i + 1}. ${a.question}\n${a.answer}`)
+          .join("\n\n") ??
         scenario?.answer ??
         outlook ??
         recommendation ??
         localAnswer(question, facts);
       // A verified calculation or clarification must never be replaced by model prose.
       const verifiedAnalysis =
+        batchAnswers ||
         scenario?.kind === "projection" ||
         outlook ||
         recommendation ||
@@ -411,6 +432,7 @@ export function createApp(
       }
       res.json({
         answer: verifiedAnalysis ? answer : (modelText ?? answer),
+        ...(batchAnswers ? { batchAnswers } : {}),
         ...(verifiedAnalysis && modelText ? { interpretation: modelText } : {}),
         ...(interpretationUnavailable
           ? { interpretationUnavailable: true }

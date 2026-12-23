@@ -145,3 +145,13 @@ test("income-versus-spending starter answers the question using posted monthly c
     /not enough activity/,
   );
 });
+
+test("plain-language balance question uses recorded balance", () => {
+  assert.equal(
+    localAnswer(
+      "How much money do I currently have?",
+      assistantContext(fixture(), now),
+    ),
+    "You have $635.00 recorded across 1 budget.",
+  );
+});

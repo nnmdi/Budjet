@@ -347,3 +347,46 @@ test("quick frequency replies do not silently select a budget with the same name
   assert.equal(reply.kind, "clarification");
   assert.match(reply.answer, /existing budget/);
 });
+
+test("natural-language comparison with every two weeks continues to exact separate savings projections", () => {
+  const q = "Compare saving $100 versus $200 every two weeks.";
+  const scope = ask(q)!;
+  assert.equal(scope.kind, "clarification");
+  assert.match(scope.answer, /existing budget/i);
+  const zero = scope.choices![0].question;
+  const horizon = ask(zero, [q])!;
+  assert.equal(horizon.dateChoice?.kind, "end");
+  const end = "by 2027-01-20";
+  const start = ask(end, [q, zero])!;
+  assert.equal(start.dateChoice?.kind, "start");
+  const p = projection("starting 2026-12-23", [q, zero, end]);
+  assert.equal(p.frequency, "Bi-weekly");
+  assert.equal(p.occurrences, 3);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [30000, 60000],
+  );
+});
+test("an independent list of questions resets ambiguous scenario memory", () => {
+  const q = "If I save $150 weekly starting today by 2027-01-20, new savings";
+  const batch =
+    "1. What if I spend $20?\n2. How much money do I currently have?";
+  assert.equal(ask("$200 instead", [q, batch]), undefined);
+});
+test("comparison can continue with a redundant frequency and a bare existing budget name", () => {
+  const ledger = createBudget(fixture(), "test", 645, "manual-case");
+  const question = "Compare saving $100 versus $200 every two weeks.";
+  assert.match(ask("biweekly", [question], ledger)!.answer, /existing budget/);
+  const horizon = ask("test", [question, "biweekly"], ledger)!;
+  assert.equal(horizon.dateChoice?.kind, "end");
+  const result = projection(
+    "starting today",
+    [question, "biweekly", "test", "by 2027-01-20"],
+    ledger,
+  );
+  assert.equal(result.scope, "test");
+  assert.deepEqual(
+    result.alternatives.map((a) => a.projectedCents),
+    [94500, 124500],
+  );
+});

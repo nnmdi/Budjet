@@ -321,3 +321,45 @@ test("quick replies and calendar control send supported follow-ups; keyboard sen
     globalThis.fetch = native;
   }
 });
+
+test("multiple question answers remain visible and separated even with an AI summary", async () => {
+  const native = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: true }));
+    return new Response(
+      JSON.stringify({
+        answer: "Complete evidence",
+        batchAnswers: [
+          {
+            question: "How much money do I have?",
+            answer: "You have $645.00.",
+          },
+          { question: "How much did I spend?", answer: "You spent $105.00." },
+        ],
+        interpretation: "Check your bills before spending.",
+      }),
+    );
+  };
+  try {
+    const view = render(<AssistantChat enabled shared={false} />);
+    fireEvent.change(view.getByLabelText("Ask about your finances"), {
+      target: { value: "How much money do I have?\nHow much did I spend?" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Send question" }));
+    await waitFor(() =>
+      assert.ok(
+        view.getByRole("region", { name: "Answers to your questions" }),
+      ),
+    );
+    const batch = view.getByRole("region", {
+      name: "Answers to your questions",
+    });
+    assert.match(batch.textContent!, /You have \$645.00/);
+    assert.match(batch.textContent!, /You spent \$105.00/);
+    assert.match(batch.textContent!, /Check your bills before spending/);
+    assert.equal(batch.closest("details"), null);
+  } finally {
+    globalThis.fetch = native;
+  }
+});

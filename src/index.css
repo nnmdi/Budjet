@@ -1833,3 +1833,20 @@ select option {
     max-height: 60vh;
   }
 }
+
+.assistant-batch {
+  display: grid;
+  gap: 12px;
+}
+.assistant-batch-item {
+  padding: 12px;
+  border: 1px solid #cfd8ca;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+}
+.assistant-batch-item h4 {
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin-bottom: 5px;
+  color: var(--cd-ink);
+}
