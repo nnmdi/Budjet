@@ -260,3 +260,103 @@ test("API enforces credentials, CSRF origins and HttpOnly secure sessions withou
   );
   s.close();
 });
+
+test("assistant authenticates, isolates personal data, requires model opt-in, and leaves ledger unchanged", async () => {
+  const s = new Store(":memory:");
+  try {
+    const a = await account(s, "assistant-a@example.test");
+    const b = await account(s, "assistant-b@example.test");
+    const key = `personal:${a.id}`;
+    s.write(
+      key,
+      a.id,
+      createBudget(emptyLedger(), "A private budget", 500, "a"),
+      1,
+    );
+    s.write(
+      `personal:${b.id}`,
+      b.id,
+      createBudget(emptyLedger(), "B private budget", 900, "b"),
+      1,
+    );
+    const cookie = `cashdiet_session=${s.session(a.id)}`;
+    const before = s.read(key, a.id);
+    let calls = 0;
+    const app = createApp(s, {
+      origin: "https://cash.example",
+      assistantModel: async ({ facts }) => {
+        calls++;
+        assert.equal(facts.balanceCents, 50000);
+        assert.ok(!JSON.stringify(facts).includes("B private budget"));
+        return "Fictional model response";
+      },
+    });
+    const question = { question: "balance", useModel: false };
+    assert.equal(
+      (await http(app, "POST", "/api/assistant/chat", question)).status,
+      401,
+    );
+    assert.equal(
+      (
+        await http(
+          app,
+          "POST",
+          "/api/assistant/chat",
+          question,
+          cookie,
+          "https://evil.example",
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await http(
+          app,
+          "POST",
+          "/api/assistant/chat",
+          { ...question, userId: b.id },
+          cookie,
+        )
+      ).status,
+      400,
+    );
+    const reply = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      question,
+      cookie,
+    );
+    assert.equal(reply.status, 200);
+    assert.equal(reply.data.mode, "local");
+    assert.equal(reply.data.facts.balanceCents, 50000);
+    assert.equal(calls, 0);
+    const model = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      { ...question, useModel: true },
+      cookie,
+    );
+    assert.equal(model.status, 200);
+    assert.equal(model.data.mode, "ai");
+    assert.equal(calls, 1);
+    assert.deepEqual(s.read(key, a.id), before);
+    const noModel = createApp(s, { origin: "https://cash.example" });
+    assert.equal(
+      (
+        await http(
+          noModel,
+          "POST",
+          "/api/assistant/chat",
+          { ...question, useModel: true },
+          cookie,
+        )
+      ).status,
+      503,
+    );
+  } finally {
+    s.close();
+  }
+});

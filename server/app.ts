@@ -4,6 +4,11 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import express from "express";
 import { AppError, Store } from "./store";
+import {
+  assistantContext,
+  localAnswer,
+  type AssistantModel,
+} from "./assistant";
 
 export function createApp(
   store: {
@@ -20,6 +25,7 @@ export function createApp(
     crossSite?: boolean;
     cors?: string[];
     mailer?: Mailer;
+    assistantModel?: AssistantModel;
     publicAppUrl?: string;
     log?: (event: Record<string, unknown>) => void;
   },
@@ -111,6 +117,7 @@ export function createApp(
     next();
   });
   app.use("/api/auth", express.json({ limit: "16kb" }));
+  app.use("/api/assistant", express.json({ limit: "12kb" }));
   app.use(express.json({ limit: "10mb" }));
   const limit = (key: string, max: number, windowMs?: number) =>
     store.rateLimit(key, max, windowMs);
@@ -312,6 +319,76 @@ export function createApp(
     }
   });
   // The authentication middleware above deliberately resolves the account before any ledger route.
+  app.get("/api/assistant/status", (_req, res) => {
+    res.json({ modelAvailable: Boolean(options.assistantModel) });
+  });
+  app.post(
+    "/api/assistant/chat",
+    route(async (req, res) => {
+      const body = req.body;
+      if (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body) ||
+        Object.keys(body).some(
+          (key) => !["question", "useModel", "previousQuestions"].includes(key),
+        ) ||
+        typeof body.question !== "string" ||
+        !body.question.trim() ||
+        body.question.length > 1200 ||
+        typeof body.useModel !== "boolean" ||
+        (body.previousQuestions !== undefined &&
+          (!Array.isArray(body.previousQuestions) ||
+            body.previousQuestions.length > 4 ||
+            body.previousQuestions.some(
+              (q: unknown) => typeof q !== "string" || q.length > 1200,
+            )))
+      ) {
+        throw new AppError(400, "Enter a question of up to 1,200 characters.");
+      }
+      const user = res.locals.user;
+      await limit(`assistant:${user.id}`, 30, 60000);
+      if (body.useModel && !options.assistantModel)
+        throw new AppError(503, "The optional AI model is not configured.");
+      if (body.useModel) {
+        await limit(`assistant-model:${user.id}`, 10, 3600000);
+        await limit("assistant-model:global", 60, 3600000);
+      }
+      // The account is derived exclusively from the authenticated session. No room/user IDs or SQL accepted.
+      const snapshot = await store.read(`personal:${user.id}`, user.id);
+      const facts = assistantContext(snapshot.ledger);
+      const question = body.question.trim();
+      const answer = localAnswer(question, facts);
+      let modelText: string | undefined;
+      if (body.useModel && options.assistantModel) {
+        try {
+          modelText = await options.assistantModel({
+            question,
+            previousQuestions: body.previousQuestions || [],
+            facts,
+          });
+        } catch {
+          throw new AppError(
+            503,
+            "The AI model is temporarily unavailable. Try local analytics instead.",
+          );
+        }
+      }
+      res.json({
+        answer: modelText ?? answer,
+        mode: modelText ? "ai" : "local",
+        asOf: facts.day,
+        version: snapshot.version,
+        facts: {
+          balanceCents: facts.balanceCents,
+          incomeCents: facts.incomeCents,
+          spendingCents: facts.spendingCents,
+          netCents: facts.netCents,
+        },
+      });
+    }),
+  );
+
   app.get(
     "/api/workspace",
     route(async (_req, res) =>

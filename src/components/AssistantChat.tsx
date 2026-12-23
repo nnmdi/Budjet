@@ -1,0 +1,296 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  MessageCircle,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { request } from "../hooks/useWorkspace";
+import { formatCurrency, formatLedgerDate } from "../utils";
+
+type Message = {
+  role: "user" | "assistant";
+  text: string;
+  mode?: "local" | "ai";
+  asOf?: string;
+  facts?: {
+    balanceCents: number;
+    incomeCents: number;
+    spendingCents: number;
+    netCents: number;
+  };
+};
+const prompts = [
+  "Summarize my finances this month",
+  "Where did most of my money go?",
+  "Compare spending with last month",
+  "How are my savings goals doing?",
+  "What is my scheduled balance in the next 30 days?",
+  "How is my cash flow this week?",
+];
+export default function AssistantChat({
+  enabled,
+  shared,
+}: {
+  enabled: boolean;
+  shared: boolean;
+}) {
+  const [history, setHistory] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [available, setAvailable] = useState(false);
+  const [useModel, setUseModel] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const active = enabled && !shared;
+  useEffect(() => {
+    if (!active) return;
+    const abort = new AbortController();
+    request("/api/assistant/status", { signal: abort.signal })
+      .then((x) => setAvailable(x.modelAvailable === true))
+      .catch(() => {});
+    return () => {
+      abort.abort();
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [active]);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+  }, [history, busy]);
+  async function send(question = draft) {
+    const clean = question.trim();
+    if (!clean || clean.length > 1200 || pending.current || !active) return;
+    const abort = new AbortController();
+    pending.current = abort;
+    const previousQuestions = history
+      .filter((m) => m.role === "user")
+      .slice(-4)
+      .map((m) => m.text);
+    setHistory((old) =>
+      [...old, { role: "user" as const, text: clean }].slice(-24),
+    );
+    setDraft("");
+    setError("");
+    setBusy(true);
+    try {
+      const reply = await request("/api/assistant/chat", {
+        method: "POST",
+        signal: abort.signal,
+        body: JSON.stringify({
+          question: clean,
+          useModel: available && useModel,
+          previousQuestions,
+        }),
+      });
+      if (!abort.signal.aborted)
+        setHistory((old) =>
+          [
+            ...old,
+            {
+              role: "assistant" as const,
+              text: reply.answer,
+              mode: reply.mode,
+              asOf: reply.asOf,
+              facts: reply.facts,
+            },
+          ].slice(-24),
+        );
+    } catch (e) {
+      if (!abort.signal.aborted) {
+        setError((e as Error).message);
+        setDraft(clean);
+      }
+    } finally {
+      if (pending.current === abort) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  if (!active)
+    return (
+      <section className="assistant-unavailable">
+        <ShieldCheck size={25} />
+        <h3>
+          {shared
+            ? "Switch to your personal workspace"
+            : "Sign in to use your assistant"}
+        </h3>
+        <p>
+          {shared
+            ? "The assistant is restricted to personal ledgers for now. Shared workspace data is never sent."
+            : "AI chat needs an authenticated server account. Guest and browser-only profiles do not send financial data."}
+        </p>
+      </section>
+    );
+  return (
+    <section className="assistant-layout" aria-label="Cash Diet assistant">
+      <div className="assistant-panel">
+        <header className="assistant-heading">
+          <div className="flex items-center gap-3">
+            <span className="assistant-mark">
+              <Sparkles size={21} />
+            </span>
+            <div>
+              <h3>Cash Diet Assistant</h3>
+              <p>Personal workspace · read-only</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setHistory([]);
+              setDraft("");
+              setError("");
+            }}
+            disabled={busy || !history.length}
+            className="assistant-clear"
+          >
+            <Trash2 size={15} /> Clear chat
+          </button>
+        </header>
+        <div
+          className="assistant-messages"
+          role="log"
+          aria-live="polite"
+          aria-label="Conversation"
+        >
+          {!history.length && (
+            <div className="assistant-welcome">
+              <MessageCircle size={27} aria-hidden="true" />
+              <h3>What would you like to know about your money?</h3>
+              <p>
+                Ask about your posted transactions, budgets and savings goals.
+              </p>
+              <div className="assistant-prompts">
+                {prompts.map((q) => (
+                  <button
+                    type="button"
+                    key={q}
+                    onClick={() => void send(q)}
+                    disabled={busy}
+                  >
+                    {q}
+                    <ArrowUp size={16} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {history.map((m, i) => (
+            <div
+              key={i}
+              className={`assistant-message assistant-message--${m.role}`}
+            >
+              <span className="assistant-message-label">
+                {m.role === "user"
+                  ? "You"
+                  : m.mode === "ai"
+                    ? "AI assistant"
+                    : "Local analytics"}
+                {m.asOf ? ` · ${formatLedgerDate(m.asOf)}` : ""}
+              </span>
+              <p>{m.text}</p>
+              {m.facts && (
+                <details className="assistant-facts">
+                  <summary>Verified ledger figures</summary>
+                  <dl>
+                    <div>
+                      <dt>Current balance</dt>
+                      <dd>{formatCurrency(m.facts.balanceCents / 100)}</dd>
+                    </div>
+                    <div>
+                      <dt>Monthly income</dt>
+                      <dd>{formatCurrency(m.facts.incomeCents / 100)}</dd>
+                    </div>
+                    <div>
+                      <dt>Monthly spending</dt>
+                      <dd>{formatCurrency(m.facts.spendingCents / 100)}</dd>
+                    </div>
+                    <div>
+                      <dt>Monthly net</dt>
+                      <dd>{formatCurrency(m.facts.netCents / 100)}</dd>
+                    </div>
+                  </dl>
+                </details>
+              )}
+            </div>
+          ))}
+          {busy && (
+            <p className="assistant-loading" role="status">
+              Reading your ledger…
+            </p>
+          )}
+          <div ref={end} />
+        </div>
+        {error && (
+          <p role="alert" className="assistant-error">
+            {error}
+          </p>
+        )}
+        <form
+          className="assistant-compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <label className="sr-only" htmlFor="assistant-question">
+            Ask about your finances
+          </label>
+          <textarea
+            id="assistant-question"
+            rows={2}
+            maxLength={1200}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Ask about your finances…"
+          />
+          <button
+            type="submit"
+            disabled={busy || !draft.trim()}
+            aria-label="Send question"
+          >
+            <ArrowUp size={21} />
+          </button>
+        </form>
+        <p className="assistant-disclaimer">
+          Chat history stays in this view until you clear it or leave. Answers
+          may be incomplete; verify the figures in your ledger.
+        </p>
+      </div>
+      <aside className="assistant-settings" aria-label="Assistant settings">
+        <h3>
+          <ShieldCheck size={19} /> Privacy & model
+        </h3>
+        <p>
+          Local analytics uses your saved ledger without an external AI service.
+        </p>
+        <label className="assistant-opt-in">
+          <input
+            type="checkbox"
+            checked={useModel}
+            disabled={!available || busy}
+            onChange={(e) => setUseModel(e.target.checked)}
+          />{" "}
+          Use external AI model
+        </label>
+        {!available ? (
+          <p>Optional AI model not configured. Local analytics is ready.</p>
+        ) : (
+          <p>
+            When enabled, your questions, recent questions, budget names and
+            summary amounts are sent to OpenAI. API usage may incur charges. Do
+            not enter sensitive identifiers.
+          </p>
+        )}
+        <div className="assistant-readonly">
+          <ShieldCheck size={16} /> Cannot modify your financial records.
+        </div>
+      </aside>
+    </section>
+  );
+}

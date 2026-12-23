@@ -30,6 +30,7 @@ import { formatCurrency, generateScheduleDates } from "./utils";
 
 // Component imports
 import Sidebar from "./components/Sidebar";
+import AssistantChat from "./components/AssistantChat";
 import ActiveBudgets from "./components/ActiveBudgets";
 import DashboardOverview from "./components/DashboardOverview";
 import { monthlyCashflow, weeklyCashflow } from "./domain/cashflow";
@@ -695,7 +696,9 @@ export default function App() {
                   ? "Overview"
                   : currentTab === "projections"
                     ? "Forecasts"
-                    : currentTab}
+                    : currentTab === "assistant"
+                      ? "AI Assistant"
+                      : currentTab}
             </h2>
           </div>
 
@@ -749,23 +752,33 @@ export default function App() {
           </div>
         </header>
 
-        {(currentTab !== "dashboard" || activeBudgetFilter) && (
-          <OverspendingAlerts
-            key={JSON.stringify([userEmail || "guest", roomId || "personal"])}
-            scope={JSON.stringify([userEmail || "guest", roomId || "personal"])}
-            ledger={workspace.ledger}
-            onReview={(name) => {
-              setCurrentTab("budgets");
-              setActiveBudgetFilter(name);
-            }}
-          />
-        )}
+        {currentTab !== "assistant" &&
+          (currentTab !== "dashboard" || activeBudgetFilter) && (
+            <OverspendingAlerts
+              key={JSON.stringify([userEmail || "guest", roomId || "personal"])}
+              scope={JSON.stringify([
+                userEmail || "guest",
+                roomId || "personal",
+              ])}
+              ledger={workspace.ledger}
+              onReview={(name) => {
+                setCurrentTab("budgets");
+                setActiveBudgetFilter(name);
+              }}
+            />
+          )}
         {/* --- ROUTED WORKSPACE VIEWS --- */}
         <div
           className="bento-workspace"
           key={`${currentTab}-${activeBudgetFilter ?? "all"}`}
         >
-          {currentTab === "calculator" ? (
+          {currentTab === "assistant" ? (
+            <AssistantChat
+              key={JSON.stringify([userEmail, roomId])}
+              enabled={apiAvailable && Boolean(userEmail)}
+              shared={Boolean(roomId)}
+            />
+          ) : currentTab === "calculator" ? (
             <Calculator budgets={budgets} />
           ) : currentTab === "budgets" && !activeBudgetFilter ? (
             // Tab 2: Budgets overview grid representation

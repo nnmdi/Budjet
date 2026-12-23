@@ -531,3 +531,51 @@ test("HTTP API persists PostgreSQL data, verifies accounts, rejects stale writes
     }
   });
 });
+
+test("authenticated assistant reads PostgreSQL personal ledger without changing it", async () => {
+  await withDatabase(async (_pool, store) => {
+    const a = await account(store, "assistant-pg@example.test");
+    const b = await account(store, "assistant-other@example.test");
+    const key = `personal:${a.id}`;
+    await store.write(
+      key,
+      a.id,
+      createBudget(emptyLedger(), "Personal", 123.45, "a"),
+      1,
+    );
+    await store.write(
+      `personal:${b.id}`,
+      b.id,
+      createBudget(emptyLedger(), "Other", 987.65, "b"),
+      1,
+    );
+    const before = await store.read(key, a.id);
+    const login = await store.login(a.email, password);
+    const token = await store.session(login.id, login.authVersion);
+    const origin = "http://127.0.0.1";
+    const app = createApp(store, { origin });
+    const server = app.listen(0, "127.0.0.1");
+    try {
+      await new Promise<void>((resolve) => server.once("listening", resolve));
+      const res = await fetch(
+        `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/assistant/chat`,
+        {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            Cookie: `cashdiet_session=${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ question: "balance", useModel: false }),
+        },
+      );
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.facts.balanceCents, 12345);
+      assert.equal(body.mode, "local");
+      assert.deepEqual(await store.read(key, a.id), before);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});

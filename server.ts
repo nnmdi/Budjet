@@ -4,6 +4,7 @@ import { Store } from "./server/store";
 import { PostgresStore } from "./server/postgres/store";
 import { createPostgresPool } from "./server/postgres/pool";
 import { createApp } from "./server/app";
+import { createAssistantModel } from "./server/assistant";
 import { createMailer } from "./server/mail";
 import { loadConfig } from "./server/config";
 import express from "express";
@@ -33,6 +34,7 @@ async function start() {
   const app = createApp(store, {
     ...config,
     mailer,
+    assistantModel: createAssistantModel(),
     log: (event) => console.log(JSON.stringify(event)),
   });
   if (config.trustProxy) app.set("trust proxy", 1);

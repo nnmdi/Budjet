@@ -15,6 +15,7 @@ import {
   Wifi,
   WifiOff,
   TrendingUp,
+  Sparkles,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -104,6 +105,7 @@ export default function Sidebar({
     { id: "budgets", label: "Budgets", icon: Wallet },
     { id: "transactions", label: "Transactions", icon: History },
     { id: "projections", label: "Forecasts", icon: TrendingUp },
+    { id: "assistant", label: "AI Assistant", icon: Sparkles },
     { id: "calculator", label: "Calculator", icon: Calculator },
     { id: "settings", label: "Settings", icon: Settings },
   ];
