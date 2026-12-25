@@ -111,3 +111,23 @@ and text-to-speech. Deploy to production only after acceptance.
 
 - Accept the natural-language cadence "every two weeks" as every 14 days. Compare two saving amounts using the existing exact-cent engine.
 - Independent questions on separate lines (up to eight, each ending in a question mark, optional list markers) are answered individually from one ledger snapshot. A mixed list asks users to submit what-if scenarios separately, avoiding ambiguous scenario memory. The model is called at most once for an opted-in list and cannot replace the individual calculated answers.
+
+### Conversational regression and quality gates
+
+- A comparison can be edited by naming the old and new amounts (for example,
+  "increase the $200 to $250"). Only the selected amount changes; scope,
+  dates, cadence and opening balance are kept. A bare replacement with two
+  existing choices requests clarification rather than discarding an option.
+- A reply such as "200 vs 250" replaces the pair; "recurring" retains an
+  already established recurring cadence. An explicit new deadline or first
+  contribution date retains the other assumptions. Unknown changes are not
+  presented as fresh calculations.
+- The regression suite covers exact cents across calendar horizons, ambiguous
+  revisions and recovery, independent questions, authenticated loopback HTTP
+  conversations and read-only ledger behavior. Model calls are simulated in
+  automated tests, never billed to a real account. An exhausted model quota
+  does not prevent access to completed deterministic calculations.
+- Quality gates are TypeScript checking, the complete test suite, both builds,
+  and disposable PostgreSQL integration in CI. Live Luna behavior and browser
+  presentation still need acceptance on a configured development environment.
+  The last-eight-question context window is bounded and not persistent memory.

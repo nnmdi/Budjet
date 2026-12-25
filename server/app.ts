@@ -408,12 +408,27 @@ export function createApp(
       let interpretationUnavailable = false;
       if (sendToModel && !options.assistantModel && !verifiedAnalysis)
         throw new AppError(503, "The optional AI model is not configured.");
-      if (sendToModel && options.assistantModel) {
-        await limit(`assistant-model:${user.id}`, 10, 3600000);
-        await limit("assistant-model:global", 60, 3600000);
+      let canCallModel = sendToModel && Boolean(options.assistantModel);
+      if (sendToModel && !options.assistantModel && verifiedAnalysis)
+        interpretationUnavailable = true;
+      if (canCallModel) {
+        try {
+          await limit(`assistant-model:${user.id}`, 10, 3600000);
+          await limit("assistant-model:global", 60, 3600000);
+        } catch (error) {
+          if (!(
+            error instanceof AppError &&
+            error.status === 429 &&
+            verifiedAnalysis
+          ))
+            throw error;
+          // Model quotas protect the API budget, not access to locally calculated numbers.
+          canCallModel = false;
+          interpretationUnavailable = true;
+        }
       }
       let modelText: string | undefined;
-      if (sendToModel && options.assistantModel) {
+      if (canCallModel && options.assistantModel) {
         try {
           modelText = await options.assistantModel({
             question,

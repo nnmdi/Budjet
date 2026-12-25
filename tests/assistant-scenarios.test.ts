@@ -390,3 +390,208 @@ test("comparison can continue with a redundant frequency and a bare existing bud
     [94500, 124500],
   );
 });
+
+const comparisonHistory = [
+  "Compare saving $100 versus $200 every two weeks.",
+  "starting with $0",
+  "in 1 month",
+  "starting today",
+];
+
+test("manual Luna conversation edits exactly one comparison option and preserves all assumptions", () => {
+  const initial = projection(
+    comparisonHistory.at(-1)!,
+    comparisonHistory.slice(0, -1),
+  );
+  const p = projection(
+    "What if I increase the $200 to $250?",
+    comparisonHistory,
+  );
+  assert.equal(p.frequency, initial.frequency);
+  assert.equal(p.through, initial.through);
+  assert.equal(p.firstOccurrence, initial.firstOccurrence);
+  assert.equal(p.openingCents, initial.openingCents);
+  assert.equal(p.scope, initial.scope);
+  assert.equal(p.occurrences, 3);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [30000, 75000],
+  );
+});
+
+test("explicit edits accept replace, reduce, bare dollars, and cents without changing other details", () => {
+  const phrases = [
+    ["Replace $200 with $250", 75000],
+    ["Reduce the $200 contribution to $125.75", 37725],
+    ["Change 200 to 250", 75000],
+    ["What if I raise $200 to $1,250.50?", 375150],
+  ] as const;
+  for (const [phrase, expected] of phrases) {
+    const p = projection(phrase, comparisonHistory);
+    assert.deepEqual(
+      p.alternatives.map((a) => a.projectedCents),
+      [30000, expected],
+      phrase,
+    );
+  }
+});
+
+test("ambiguous amount revisions ask which option to change and recover with a quick answer", () => {
+  const edit = "What if I increase that to $250?";
+  const reply = ask(edit, comparisonHistory)!;
+  assert.equal(reply.kind, "clarification");
+  assert.equal(reply.choices?.length, 2);
+  assert.match(reply.answer, /Which amount/);
+  const p = projection(reply.choices![1].question, [
+    ...comparisonHistory,
+    edit,
+  ]);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [30000, 75000],
+  );
+});
+
+test("unknown and duplicate amount revisions retain the last valid comparison without calculating a guess", () => {
+  const wrong = "Change $150 to $250";
+  const r = ask(wrong, comparisonHistory)!;
+  assert.equal(r.kind, "clarification");
+  assert.equal(r.projection, undefined);
+  assert.equal(r.choices?.length, 2);
+  const p = projection("change $200 to $250", [...comparisonHistory, wrong]);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.amountCents),
+    [10000, 25000],
+  );
+  assert.equal(
+    ask("change $200 to $100", comparisonHistory)?.kind,
+    "clarification",
+  );
+  assert.equal(
+    ask("change $200 to $0", comparisonHistory)?.kind,
+    "clarification",
+  );
+});
+
+test("bare new comparison replaces both amounts; recurring clarification keeps the existing frequency", () => {
+  const old = "What if I increase that to $250?";
+  const p = projection("200 vs 250", [...comparisonHistory, old]);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [60000, 75000],
+  );
+  const next = projection("recurring", [
+    ...comparisonHistory,
+    old,
+    "200 vs 250",
+  ]);
+  assert.deepEqual(next.alternatives, p.alternatives);
+  assert.equal(next.firstOccurrence, p.firstOccurrence);
+  assert.equal(next.through, p.through);
+  assert.equal(next.frequency, "Bi-weekly");
+});
+
+test("single option revision with a shorthand dollar amount preserves budget scope", () => {
+  const history = [
+    'Save $100 every 14 days starting today by 2027-01-20 into "Savings"',
+  ];
+  const p = projection("What if I increase that to $150?", history);
+  assert.equal(p.scope, "Savings");
+  assert.equal(p.occurrences, 3);
+  assert.equal(p.alternatives[0].projectedCents, 95000);
+});
+
+test("a new starting month after the deadline asks for a valid new end date", () => {
+  const edit = "What if I start saving in February instead?";
+  const r = ask(edit, comparisonHistory)!;
+  assert.equal(r.kind, "clarification");
+  assert.equal(r.dateChoice?.kind, "end");
+  assert.equal(r.dateChoice?.min, "2027-02-01");
+  const p = projection("by 2027-03-01", [...comparisonHistory, edit]);
+  assert.equal(p.firstOccurrence, "2027-02-01");
+  assert.equal(p.through, "2027-03-01");
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [30000, 60000],
+  );
+});
+
+test("revision does not reuse a scenario after an unrelated question or unsafe initial input", () => {
+  assert.equal(
+    ask("change $200 to $250", [
+      ...comparisonHistory,
+      "How much money do I have?",
+    ]),
+    undefined,
+  );
+  assert.equal(
+    ask("change $200 to $250", ["What if I save $200 with 5% interest?"])?.kind,
+    "clarification",
+  );
+  assert.equal(
+    ask("What if I start paying in February instead?", comparisonHistory)?.kind,
+    "clarification",
+  );
+});
+
+test("deadline and cadence revisions retain the existing comparison", () => {
+  const extended = projection(
+    "What if I extend it to March?",
+    comparisonHistory,
+  );
+  assert.equal(extended.through, "2027-03-01");
+  assert.equal(extended.firstOccurrence, "2026-12-23");
+  assert.equal(extended.occurrences, 5);
+  assert.deepEqual(
+    extended.alternatives.map((a) => a.projectedCents),
+    [50000, 100000],
+  );
+  const weekly = projection("weekly", comparisonHistory);
+  assert.equal(weekly.frequency, "Weekly");
+  assert.equal(weekly.through, "2027-01-23");
+  assert.equal(weekly.occurrences, 5);
+});
+test("unrelated questions and unknown hypothetical changes do not replay stale results", () => {
+  assert.equal(
+    ask("And how much did I spend this week?", comparisonHistory),
+    undefined,
+  );
+  assert.equal(
+    ask("What if I skip the next one?", comparisonHistory)?.kind,
+    "clarification",
+  );
+  assert.equal(
+    ask("What if I make it $250 weekly instead?", comparisonHistory)?.kind,
+    "clarification",
+  );
+  assert.equal(
+    ask("change $150 to $100", comparisonHistory)?.choices,
+    undefined,
+  );
+});
+test("exact-cent comparisons and revisions reconcile across fixed daily and weekly cadences", () => {
+  for (const [cadence, step] of [
+    ["daily", 1],
+    ["weekly", 7],
+    ["biweekly", 14],
+  ] as const) {
+    for (const days of [0, 13, 28, 60]) {
+      const end = new Date(now.getTime() + days * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const prompt = `Compare saving $0.11 vs $99.99 ${cadence} starting today by ${end}, starting with $12.34`;
+      const expected = Math.floor(days / step) + 1;
+      const p = projection(prompt);
+      assert.equal(p.occurrences, expected);
+      assert.deepEqual(
+        p.alternatives.map((a) => a.projectedCents),
+        [1234 + 11 * expected, 1234 + 9999 * expected],
+      );
+      const revised = projection("Change $99.99 to $123.45", [prompt]);
+      assert.deepEqual(
+        revised.alternatives.map((a) => a.projectedCents),
+        [1234 + 11 * expected, 1234 + 12345 * expected],
+      );
+    }
+  }
+});

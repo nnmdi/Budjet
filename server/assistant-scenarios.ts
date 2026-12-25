@@ -20,6 +20,10 @@ type Scenario = {
   scope?: string;
   startingCents?: number;
   problem?: string;
+  // Only an amount-revision clarification can be retried against the
+  // unchanged prior scenario. Other invalid scenarios require restatement.
+  repairableAmountProblem?: boolean;
+  problemChoices?: { label: string; question: string }[];
 };
 export type ScenarioResult = {
   kind: "clarification" | "projection";
@@ -112,7 +116,7 @@ function parseDate(raw: string, day: string): string {
 }
 function findFrequency(q: string): Frequency | undefined {
   if (
-    /\b(?:twice a month|semi[- ]?monthly|every (?:other|2|two) weeks?|bi[- ]?weekly|fortnightly)\b/.test(
+    /\b(?:twice a month|semi[- ]?monthly|every (?:other|2|two) weeks?|every 14 days|bi[- ]?weekly|fortnightly)\b/.test(
       q,
     )
   ) {
@@ -156,6 +160,159 @@ function amountsOf(q: string) {
     return cents(Number(n.replaceAll(",", "")));
   });
 }
+// Recognize complete, explicit edit commands before the new-scenario parser.
+// The old amount identifies an existing alternative; it is never treated as
+// a second new contribution. Preserve the other option, dates and scope.
+const editMoney =
+  "(?:\\$\\s*)?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?(?:\\s+dollars?)?";
+const editPrefix = "(?:(?:what if(?: i| we| you)?|please)\\s+)?";
+const editTail = "(?:\\s+instead)?[.?!]?$";
+const explicitAmountEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "(?:increase|decrease|reduce|raise|lower|change|adjust|update|switch)\\s+(?:the\\s+)?(" +
+    editMoney +
+    ")(?:\\s+(?:amount|option|contribution|payment))?\\s+to\\s+(" +
+    editMoney +
+    ")" +
+    editTail,
+);
+const replaceAmountEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "replace\\s+(?:the\\s+)?(" +
+    editMoney +
+    ")(?:\\s+(?:amount|option|contribution|payment))?\\s+with\\s+(" +
+    editMoney +
+    ")" +
+    editTail,
+);
+const comparisonReply = new RegExp(
+  "^(?:compare\\s+)?(" +
+    editMoney +
+    ")\\s+(?:vs\\.?|versus|or)\\s+(" +
+    editMoney +
+    ")[.?!]?$",
+);
+const implicitAmountEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "(?:(?:increase|decrease|reduce|raise|lower|change|adjust|update)\\s+(?:(?:it|that|the amount)\\s+)?to\\s+|make\\s+(?:it|that)\\s+|what about\\s+|instead\\s+)?(" +
+    editMoney +
+    ")" +
+    editTail,
+);
+const startDateEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "(?:start(?:ing)?\\s+(?:saving|contributing|paying|receiving)\\s+(?:in |on )?|(?:move|change)\\s+(?:the |my )?(?:start date|first contribution|first payment|first deposit)\\s+to\\s+)(" +
+    datePattern +
+    ")" +
+    editTail,
+);
+
+const endDateEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "(?:(?:extend|shorten|move|change|adjust|update)\\s+(?:(?:it|that|(?:the |my )?(?:deadline|end date|goal date|projection|horizon))\\s+)?(?:to|until|through)\\s+|(?:end|finish)\\s+(?:in |on )?)(" +
+    datePattern +
+    ")" +
+    editTail,
+);
+
+function editAmount(
+  q: string,
+  prior: Scenario | undefined,
+): Scenario | undefined {
+  if (!prior || (prior.problem && !prior.repairableAmountProblem))
+    return undefined;
+  const explicit = q.match(explicitAmountEdit) ?? q.match(replaceAmountEdit);
+  const pair = q.match(comparisonReply);
+  const implicit = q.match(implicitAmountEdit);
+  if (!explicit && !pair && !implicit) return undefined;
+  // An existing budget with a numeric name remains selectable by quoting it
+  // or prefixing "use". Bare numbers here are explicit dollar replies.
+  const clean: Scenario = {
+    ...prior,
+    amounts: [...prior.amounts],
+    problem: undefined,
+    repairableAmountProblem: undefined,
+    problemChoices: undefined,
+  };
+  const need = (
+    problem: string,
+    problemChoices?: Scenario["problemChoices"],
+  ): Scenario => ({
+    ...clean,
+    problem,
+    repairableAmountProblem: true,
+    problemChoices,
+  });
+  const parseMoney = (value: string) => {
+    const n = cents(Number(value.replace(/\$|,|\s+dollars?$/g, "").trim()));
+    if (n <= 0) throw new Error("Choose a positive dollar amount.");
+    return n;
+  };
+  try {
+    if (explicit) {
+      const old = parseMoney(explicit[1]);
+      const next = parseMoney(explicit[2]);
+      const matches = clean.amounts.filter((a) => a === old).length;
+      if (old !== next && clean.amounts.includes(next))
+        return need(
+          "That amount is already one of the options. Choose a different amount or enter a new comparison.",
+        );
+      if (matches !== 1) {
+        return need(
+          clean.amounts.length
+            ? `I can't identify one ${fmt(old)} option in the current scenario. Which amount do you want to change?`
+            : "There is no contribution amount yet. What amount should I use?",
+          [...new Set(clean.amounts)]
+            .filter(
+              (a) =>
+                clean.amounts.filter((b) => b === a).length === 1 && a !== next,
+            )
+            .map((a) => ({
+              label: `Change ${fmt(a)} to ${fmt(next)}`,
+              question: `change ${fmt(a)} to ${fmt(next)}`,
+            })),
+        );
+      }
+      clean.amounts = clean.amounts.map((a) => (a === old ? next : a));
+    } else if (pair) {
+      const next = [parseMoney(pair[1]), parseMoney(pair[2])];
+      if (next[0] === next[1])
+        return need("Choose two different amounts to compare.");
+      clean.amounts = next;
+    } else {
+      const next = parseMoney(implicit![1]);
+      if (clean.amounts.length > 1) {
+        if (clean.amounts.includes(next))
+          return need(
+            "That amount is already one of the options. Choose a different amount, or enter a new comparison.",
+          );
+        // A bare replacement must not silently discard or change an option.
+        return need(
+          `Which amount should I change to ${fmt(next)}?`,
+          [...new Set(clean.amounts)]
+            .filter(
+              (a) =>
+                a !== next && clean.amounts.filter((b) => b === a).length === 1,
+            )
+            .map((a) => ({
+              label: `Change ${fmt(a)} to ${fmt(next)}`,
+              question: `change ${fmt(a)} to ${fmt(next)}`,
+            })),
+        );
+      }
+      clean.amounts = [next];
+    }
+    return clean;
+  } catch (e) {
+    return need((e as Error).message);
+  }
+}
+
 function build(
   qRaw: string,
   prior: Scenario | undefined,
@@ -164,6 +321,50 @@ function build(
 ): Scenario | undefined {
   if (splitAssistantQuestions(qRaw)) return undefined;
   const q = qRaw.toLowerCase().trim();
+  const amountRevision = editAmount(q, prior);
+  if (amountRevision) return amountRevision;
+  const endRevision = prior && !prior.problem && q.match(endDateEdit);
+  if (endRevision) {
+    try {
+      return { ...prior!, end: parseDate(endRevision[1], day) };
+    } catch (e) {
+      return { ...prior!, problem: (e as Error).message };
+    }
+  }
+  const startRevision = prior && !prior.problem && q.match(startDateEdit);
+  if (startRevision) {
+    try {
+      const expected = /\b(?:saving|contributing|first contribution)\b/.test(q)
+        ? "save"
+        : /\b(?:paying|first payment)\b/.test(q)
+          ? "expense"
+          : /\b(?:receiving|first deposit)\b/.test(q)
+            ? "income"
+            : undefined;
+      if (expected && expected !== prior!.action)
+        return {
+          ...prior!,
+          problem: "Please restate the full scenario when changing the action.",
+        };
+      return { ...prior!, start: parseDate(startRevision[1], day) };
+    } catch (e) {
+      return { ...prior!, problem: (e as Error).message };
+    }
+  }
+  if (prior && /^(?:recurring|repeating)[.!]?$/.test(q)) {
+    if (prior.problem) return prior;
+    return prior.frequency === "once"
+      ? { ...prior, frequency: undefined }
+      : prior;
+  }
+  // A fresh financial question may begin with "and" or "also"; it is
+  // not a request to revise the previous calculation.
+  if (
+    /^(?:(?:and|also)\s+)?(?:how much (?:money |cash )?(?:do|did|have|has) (?:i|we)\b|where (?:am i|did i)\b|which budgets?\b|what (?:is|are) my\b|am i spending\b)/.test(
+      q,
+    )
+  )
+    return undefined;
   const action = actionOf(q);
   const hasMoney = /\$\s*\d|\b\d[\d,.]*\s+dollars?\b/.test(q);
   const starts = Boolean(
@@ -194,6 +395,7 @@ function build(
     : follow
       ? { ...prior!, amounts: [...prior!.amounts], problem: undefined }
       : { action: "expense", amounts: [] };
+  if (prior?.repairableAmountProblem && !starts && follow) return prior;
   if (prior?.problem && !starts && follow)
     return {
       ...s,
@@ -236,6 +438,7 @@ function build(
     const starting = q.match(
       /\b(?:starting with|start with|initial balance of)\s*(\$\s*\d[\d,.]*|\d[\d,.]*\s+dollars?)/,
     );
+    let recognized = Boolean(starting);
     if (starting) {
       if (s.action !== "save")
         throw new Error(
@@ -254,6 +457,7 @@ function build(
         throw new Error(
           "Starting from zero is only supported for savings scenarios.",
         );
+      recognized = true;
       s.startingCents = 0;
       s.scope = undefined;
     }
@@ -287,6 +491,7 @@ function build(
         throw new Error(
           "Choose either an existing budget or a custom starting balance.",
         );
+      recognized = true;
       s.scope = names[0];
       s.startingCents = undefined;
     }
@@ -302,15 +507,37 @@ function build(
         );
       if (amounts.some((n) => n <= 0))
         throw new Error("Enter a positive scenario amount.");
+      if (amounts.length === 2 && amounts[0] === amounts[1])
+        throw new Error("Choose two different amounts to compare.");
+      if (
+        follow &&
+        !starts &&
+        prior!.amounts.length > 1 &&
+        amounts.length === 1
+      ) {
+        // Mixed phrasing may contain other changes; don't discard an option
+        // or implicitly apply those changes. Resolve the amount edit first.
+        const revision = editAmount(fmt(amounts[0]), prior)!;
+        if (revision.problem)
+          return {
+            ...revision,
+            problem: revision.problem + " Other settings are unchanged.",
+          };
+        return revision;
+      }
+      recognized = true;
       s.amounts = amounts;
     }
     if (
       /\bevery\s+\d+\s+(?:days?|weeks?|months?|years?)\b/.test(rest) &&
-      !/\bevery (?:2 weeks?|7 days)\b/.test(rest)
+      !/\bevery (?:2 weeks?|7 days|14 days)\b/.test(rest)
     )
       throw new Error("Use daily, weekly, biweekly, monthly or yearly.");
     const frequency = findFrequency(rest);
-    if (frequency) s.frequency = frequency;
+    if (frequency) {
+      s.frequency = frequency;
+      recognized = true;
+    }
     const startMatch = rest.match(
       new RegExp(
         "\\b(?:starting(?: on)?|start(?: on)?|next pay(?:day|check)(?: is| on)?|first pay(?:day|check)(?: is| on)?)\\s+(" +
@@ -322,6 +549,7 @@ function build(
       throw new Error("For a specific day of a month, use YYYY-MM-DD.");
     if (startMatch) {
       s.start = parseDate(startMatch[1], day);
+      recognized = true;
       rest = rest.replace(startMatch[0], "");
     }
     if (
@@ -335,6 +563,7 @@ function build(
     );
     if (endMatch) {
       s.end = parseDate(endMatch[1], day);
+      recognized = true;
       const left = rest.replace(endMatch[0], "");
       if (
         new RegExp(
@@ -344,11 +573,13 @@ function build(
         throw new Error("Choose one projection end date.");
     } else if (follow && new RegExp("^" + datePattern + "[.!]?$").test(rest)) {
       const d = parseDate(rest.replace(/[.!]$/, ""), day);
+      recognized = true;
       if (!s.start && s.frequency && s.frequency !== "once") s.start = d;
       else s.end = d;
     } else {
       const duration = rest.match(/\bin\s+(\d+)\s+(day|week|month|year)s?\b/);
       if (duration) {
+        recognized = true;
         const n = Number(duration[1]);
         if (n > 730) throw new Error("Choose a horizon within two years.");
         s.end =
@@ -357,14 +588,21 @@ function build(
             : duration[2] === "year"
               ? addMonths(day, n * 12)
               : addDays(day, n * (duration[2] === "week" ? 7 : 1));
-      } else if (/\bnext week\b/.test(rest)) s.end = addDays(day, 7);
-      else if (/\bnext month\b/.test(rest)) s.end = addMonths(day, 1);
-      else if (/\btomorrow\b/.test(rest)) s.end = addDays(day, 1);
-      else {
+      } else if (/\bnext week\b/.test(rest)) {
+        recognized = true;
+        s.end = addDays(day, 7);
+      } else if (/\bnext month\b/.test(rest)) {
+        recognized = true;
+        s.end = addMonths(day, 1);
+      } else if (/\btomorrow\b/.test(rest)) {
+        recognized = true;
+        s.end = addDays(day, 1);
+      } else {
         const onDate = rest.match(
           new RegExp("\\bon\\s+(" + datePattern + ")\\b"),
         );
         if (onDate) {
+          recognized = true;
           const d = parseDate(onDate[1], day);
           if (s.frequency && s.frequency !== "once") s.start = d;
           else s.end = d;
@@ -401,6 +639,20 @@ function build(
       throw new Error(
         "I could not match that budget. Use an existing budget name in quotes.",
       );
+    if (follow && !starts && !recognized) {
+      // An unrecognized hypothetical must not just repeat a stale projection.
+      if (
+        /\b(?:what if|instead|change|actually|make it|start|extend|shorten)\b/.test(
+          q,
+        )
+      )
+        return {
+          ...prior!,
+          problem:
+            "I didn't recognize that change. Tell me the new amount, frequency, first date or end date.",
+        };
+      return undefined;
+    }
     return s;
   } catch (e) {
     return { ...s, problem: (e as Error).message };
@@ -538,7 +790,7 @@ export function scenarioAnswer(
   for (const q of [...history.slice(-8), question])
     s = build(q, s, ledger, day);
   if (!s) return undefined;
-  if (s.problem) return clarify(s.problem);
+  if (s.problem) return clarify(s.problem, { choices: s.problemChoices });
   if (!s.amounts.length)
     return clarify("How many dollars should I use for the scenario?");
   if (!s.frequency || s.frequency === "paycheck")
@@ -603,6 +855,11 @@ export function scenarioAnswer(
     );
   const end = s.end ?? s.start ?? day;
   const first = s.start ?? end;
+  if (first > end && first <= addDays(day, maxDays))
+    return clarify(
+      "Your first payment or contribution is after the end date. Choose a later end date or change the first date.",
+      { dateChoice: { kind: "end", min: first, max: addDays(day, maxDays) } },
+    );
   if (end < day || end > addDays(day, maxDays) || first < day || first > end)
     return clarify(
       "Choose a first occurrence on or after today and a projection date on or after that, within two years.",

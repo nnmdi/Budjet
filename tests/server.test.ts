@@ -532,3 +532,136 @@ test("multiple budget questions receive separate answers from the same ledger sn
     s.close();
   }
 });
+
+test("real HTTP assistant conversation preserves comparison memory, verified amounts and ledger isolation", async () => {
+  const s = new Store(":memory:");
+  try {
+    const a = await account(s, "assistant-http@example.test");
+    const key = `personal:${a.id}`;
+    s.write(
+      key,
+      a.id,
+      createBudget(emptyLedger(), "Private savings", 645, "s"),
+      1,
+    );
+    const before = s.read(key, a.id);
+    const cookie = `cashdiet_session=${s.session(a.id)}`;
+    const modelInputs: string[] = [];
+    const app = createApp(s, {
+      origin: "https://cash.example",
+      assistantModel: async ({ facts, verifiedAnalysis }) => {
+        assert.equal(facts.balanceCents, 64500);
+        assert.ok(verifiedAnalysis);
+        modelInputs.push(verifiedAnalysis);
+        return "Example interpretation from a simulated model.";
+      },
+    });
+    const server = app.listen(0, "127.0.0.1");
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("listening", resolve);
+        server.once("error", reject);
+      });
+      const address = server.address();
+      assert.ok(address && typeof address !== "string");
+      const history: string[] = [];
+      const send = async (question: string, useModel = true) => {
+        const r = await fetch(
+          `http://127.0.0.1:${address.port}/api/assistant/chat`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Origin: "https://cash.example",
+              Cookie: cookie,
+            },
+            body: JSON.stringify({
+              question,
+              useModel,
+              previousQuestions: history.slice(-8),
+            }),
+            signal: AbortSignal.timeout(5000),
+          },
+        );
+        assert.equal(r.status, 200);
+        history.push(question);
+        return r.json();
+      };
+      let r = await send("Compare saving $100 versus $200 every two weeks.");
+      assert.equal(r.scenarioKind, "clarification");
+      r = await send("starting with $0");
+      assert.equal(r.dateChoice.kind, "end");
+      r = await send("in 1 month");
+      assert.equal(r.dateChoice.kind, "start");
+      assert.equal(modelInputs.length, 0);
+      r = await send("starting today");
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [30000, 60000],
+      );
+      assert.ok(r.interpretation);
+      const beforeEdit = r.projection;
+      r = await send("What if I increase the $200 to $250?");
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [30000, 75000],
+      );
+      assert.equal(r.projection.through, beforeEdit.through);
+      assert.equal(r.projection.firstOccurrence, beforeEdit.firstOccurrence);
+      assert.match(modelInputs[1], /\$750\.00/);
+      r = await send("What if I increase that to $275?");
+      assert.equal(r.scenarioKind, "clarification");
+      assert.equal(modelInputs.length, 2);
+      r = await send(r.choices[1].question, false);
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [30000, 82500],
+      );
+      assert.equal(r.interpretation, undefined);
+      assert.equal(modelInputs.length, 2);
+      assert.deepEqual(s.read(key, a.id), before);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  } finally {
+    s.close();
+  }
+});
+
+test("optional model quota cannot block verified financial calculations", async () => {
+  const s = new Store(":memory:");
+  try {
+    const a = await account(s, "assistant-quota@example.test");
+    const cookie = `cashdiet_session=${s.session(a.id)}`;
+    let calls = 0;
+    const app = createApp(s, {
+      origin: "https://cash.example",
+      assistantModel: async () => {
+        calls++;
+        return "Example interpretation";
+      },
+    });
+    const body = { question: "Can I afford $20?", useModel: true };
+    for (let i = 0; i < 10; i++) {
+      const r = await http(app, "POST", "/api/assistant/chat", body, cookie);
+      assert.equal(r.status, 200);
+      assert.ok(r.data.interpretation);
+    }
+    const r = await http(app, "POST", "/api/assistant/chat", body, cookie);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.interpretationUnavailable, true);
+    assert.equal(r.data.projection.alternatives[0].projectedCents, -2000);
+    assert.equal(calls, 10);
+    const chat = await http(
+      app,
+      "POST",
+      "/api/assistant/chat",
+      { question: "Explain credit cards", useModel: true },
+      cookie,
+    );
+    assert.equal(chat.status, 429);
+    assert.equal(calls, 10);
+  } finally {
+    s.close();
+  }
+});
