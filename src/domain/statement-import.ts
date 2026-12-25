@@ -1,6 +1,5 @@
 import { moneyFromCSV, dateFromCSV } from "./csv";
 import {
-  addTransactions,
   cents,
   dateOnly,
   importFingerprint,
@@ -9,6 +8,7 @@ import {
   type Ledger,
 } from "./ledger";
 import type { Transaction } from "../types";
+import { encodeStatementLineage, readStatementLineage } from "./import-lineage";
 
 export type StatementMapping = {
   date: number;
@@ -25,6 +25,7 @@ export type StatementRow = {
   type: "expense" | "profit";
   budget: string;
   excluded: boolean;
+  sourceFingerprint?: string;
 };
 export type StatementIssue = { record: number; message: string };
 
@@ -128,16 +129,24 @@ export function parseStatement(
         );
       const signed = moneyFromCSV(record[mapping.amount]);
       const description = descriptionText(record[mapping.description]);
+      const date = dateFromCSV(record[mapping.date]);
+      const type = transactionType(
+        record[mapping.type] ?? "",
+        signed,
+        positiveIsExpense,
+      );
       rows.push({
         record: i + 2,
-        date: dateFromCSV(record[mapping.date]),
+        date,
         description,
         amount: Math.abs(signed).toFixed(2),
-        type: transactionType(
-          record[mapping.type] ?? "",
-          signed,
-          positiveIsExpense,
-        ),
+        type,
+        sourceFingerprint: JSON.stringify([
+          date,
+          type,
+          cents(Math.abs(signed)),
+          description.toLowerCase(),
+        ]),
         budget: budgetName(
           record[mapping.budget]?.trim() ||
             suggestBudget(description) ||
@@ -155,6 +164,7 @@ export function parseStatement(
 export function statementTransactions(
   rows: StatementRow[],
   makeId: (record: number) => string,
+  source?: { account: string; batch: string },
 ): Transaction[] {
   return rows
     .filter((r) => !r.excluded)
@@ -172,6 +182,23 @@ export function statementTransactions(
         type: r.type,
         budget: budgetName(r.budget),
         recurrence: "one-time",
+        ...(source
+          ? {
+              importKey: encodeStatementLineage({
+                account: source.account,
+                batch: source.batch,
+                record: r.record,
+                fingerprint:
+                  r.sourceFingerprint ??
+                  JSON.stringify([
+                    dateOnly(r.date),
+                    r.type,
+                    cents(amount),
+                    descriptionText(r.description).toLowerCase(),
+                  ]),
+              }),
+            }
+          : {}),
       };
     });
 }
@@ -198,10 +225,16 @@ function totals(items: Transaction[]): Totals {
   };
 }
 
-// Match by current budget name within this ledger. The ledger adapter uses its
-// stable budget ID after mapping the name. Multiplicity preserves repeated purchases.
+// Tagged statements match by account nickname and original normalized source data.
+// Older, untagged records match by budget only. Multiplicity preserves repeated purchases.
 function fingerprint(t: Transaction) {
-  return importFingerprint({ ...t, budgetId: undefined });
+  const source = readStatementLineage(t.importKey);
+  return source
+    ? JSON.stringify(["source", source.account, source.fingerprint])
+    : JSON.stringify([
+        "legacy",
+        importFingerprint({ ...t, budgetId: undefined }),
+      ]);
 }
 export function planStatementImport(
   existing: Transaction[],
@@ -213,10 +246,21 @@ export function planStatementImport(
   const accepted: Transaction[] = [],
     duplicates: Transaction[] = [];
   const duplicateIndexes: number[] = [];
+  const legacySignatures = new Set<string>();
+  let possibleLegacyMatches = 0;
   const existingIds = new Set(existing.map((t) => t.id));
   const inputIds = new Set<string>();
   for (const t of existing) {
     const key = fingerprint(t);
+    if (!readStatementLineage(t.importKey))
+      legacySignatures.add(
+        JSON.stringify([
+          dateOnly(t.date),
+          t.type,
+          cents(t.amount),
+          t.description.trim().toLowerCase(),
+        ]),
+      );
     counts.set(key, (counts.get(key) || 0) + 1);
   }
   for (const [index, t] of items.entries()) {
@@ -230,7 +274,12 @@ export function planStatementImport(
     if (n <= (counts.get(key) || 0)) {
       duplicates.push(t);
       duplicateIndexes.push(index);
-    } else accepted.push(t);
+    } else {
+      accepted.push(t);
+      const source = readStatementLineage(t.importKey);
+      if (source && legacySignatures.has(source.fingerprint))
+        possibleLegacyMatches++;
+    }
   }
   const existingBudgets = new Set(budgetNames);
   return {
@@ -238,6 +287,7 @@ export function planStatementImport(
     inserted: totals(accepted),
     duplicates: totals(duplicates),
     duplicateIndexes,
+    possibleLegacyMatches,
     newBudgets: [
       ...new Set(
         accepted.map((t) => t.budget).filter((b) => !existingBudgets.has(b)),
@@ -287,11 +337,22 @@ export function applyStatementImport(
       openingBalanceCents: 0,
     };
   }
-  const next = addTransactions(
-    normalizeLedger({ ...state, budgets }),
-    items,
-    true,
-  );
+  const next = normalizeLedger({
+    ...state,
+    budgets,
+    transactions: [
+      ...state.transactions,
+      ...plan.accepted.map((t) => {
+        const tx = { ...t, budgetId: budgets[t.budget].id };
+        return {
+          ...tx,
+          importKey: readStatementLineage(t.importKey)
+            ? t.importKey
+            : importFingerprint(tx),
+        };
+      }),
+    ],
+  });
   const existingIds = new Set(state.transactions.map((t) => t.id));
   const added = next.transactions.filter((t) => !existingIds.has(t.id));
   if (
@@ -302,4 +363,27 @@ export function applyStatementImport(
   )
     throw new Error("Statement reconciliation failed. No changes were saved.");
   return next;
+}
+
+// Summary of surviving imported rows; deletion/undo may change these counts.
+export function importedSources(transactions: Transaction[]) {
+  const accounts = new Map<string, { batches: Set<string>; rows: number }>();
+  for (const t of transactions) {
+    const source = readStatementLineage(t.importKey);
+    if (!source) continue;
+    const group = accounts.get(source.account) ?? {
+      batches: new Set<string>(),
+      rows: 0,
+    };
+    group.batches.add(source.batch);
+    group.rows++;
+    accounts.set(source.account, group);
+  }
+  return [...accounts.entries()]
+    .map(([account, group]) => ({
+      account,
+      batches: group.batches.size,
+      rows: group.rows,
+    }))
+    .sort((a, b) => a.account.localeCompare(b.account));
 }

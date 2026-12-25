@@ -1,3 +1,5 @@
+import { ASSISTANT_HISTORY_LIMIT } from "../src/domain/assistant-prompts";
+import { recordedCommitments as baseline } from "../src/domain/commitments";
 import {
   cents,
   dateOnly,
@@ -659,64 +661,6 @@ function build(
   }
 }
 
-function baseline(ledger: Ledger, day: string, end: string, scope?: string) {
-  let scheduledIncomeCents = 0,
-    scheduledExpenseCents = 0,
-    recurringIncomeCents = 0,
-    recurringExpenseCents = 0;
-  let matchedOccurrences = 0,
-    overdueBills = 0,
-    unassignedBills = 0,
-    iterations = 0;
-  const matching = new Map<string, number>();
-  const key = (date: string, budget: string, type: string, amount: number) =>
-    JSON.stringify([date, budget, type, amount]);
-  for (const t of ledger.transactions) {
-    if (t.date <= day || t.date > end || (scope && t.budget !== scope))
-      continue;
-    const amount = cents(t.amount);
-    if (t.type === "profit") scheduledIncomeCents += amount;
-    else scheduledExpenseCents += amount;
-    const k = key(t.date, t.budget, t.type, amount);
-    matching.set(k, (matching.get(k) ?? 0) + 1);
-  }
-  for (const bill of ledger.bills) {
-    if (scope && bill.budget !== scope) {
-      if (!bill.budget) unassignedBills++;
-      continue;
-    }
-    let due = bill.dueDate;
-    if (!due) continue;
-    // An overdue occurrence is unresolved, not automatically assumed paid or repeated.
-    if (due < day) {
-      overdueBills++;
-      continue;
-    }
-    const amount = cents(bill.amount);
-    while (due <= end) {
-      if (++iterations > 150000)
-        throw new Error(
-          "Too many recurring occurrences. Choose a shorter projection period.",
-        );
-      const k = bill.budget && key(due, bill.budget, bill.type, amount);
-      if (k && (matching.get(k) ?? 0) > 0) {
-        matching.set(k, matching.get(k)! - 1);
-        matchedOccurrences++;
-      } else if (bill.type === "profit") recurringIncomeCents += amount;
-      else recurringExpenseCents += amount;
-      due = nextDueDate(due, bill.frequency, bill.anchorDate || bill.dueDate);
-    }
-  }
-  return {
-    scheduledIncomeCents,
-    scheduledExpenseCents,
-    recurringIncomeCents,
-    recurringExpenseCents,
-    matchedOccurrences,
-    overdueBills,
-    unassignedBills,
-  };
-}
 // Separate forward-looking question for recorded commitments, without
 // inventing a proposed expense or asking the user to specify an amount.
 export function upcomingCashflowAnswer(
@@ -787,7 +731,7 @@ export function scenarioAnswer(
 ): ScenarioResult | undefined {
   const day = todayIn(ledger.timeZone, now);
   let s: Scenario | undefined;
-  for (const q of [...history.slice(-8), question])
+  for (const q of [...history.slice(-ASSISTANT_HISTORY_LIMIT), question])
     s = build(q, s, ledger, day);
   if (!s) return undefined;
   if (s.problem) return clarify(s.problem, { choices: s.problemChoices });

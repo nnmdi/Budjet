@@ -115,6 +115,18 @@ test("PostgreSQL schema, authentication, row-level security flags and readiness"
     await assert.rejects(() => store.session(login.id, login.authVersion), {
       status: 401,
     });
+    await pool.query("GRANT SELECT ON public.bills TO PUBLIC");
+    assert.equal(await store.ready(), false);
+    await pool.query("REVOKE SELECT ON public.bills FROM PUBLIC");
+    await pool.query("GRANT SELECT (name) ON public.bills TO PUBLIC");
+    assert.equal(await store.ready(), false);
+    await pool.query("REVOKE SELECT (name) ON public.bills FROM PUBLIC");
+    await pool.query(
+      "CREATE POLICY unsafe_fixture ON public.bills FOR SELECT USING (true)",
+    );
+    assert.equal(await store.ready(), false);
+    await pool.query("DROP POLICY unsafe_fixture ON public.bills");
+    assert.equal(await store.ready(), true);
     await pool.query("ALTER TABLE public.bills DISABLE ROW LEVEL SECURITY");
     assert.equal(await store.ready(), false);
   });
@@ -623,7 +635,10 @@ test("validated statement import reconciles with independent PostgreSQL counts a
       false,
     );
     assert.equal(parsed.issues.length, 0);
-    const items = statementTransactions(parsed.rows, (n) => "import-" + n);
+    const items = statementTransactions(parsed.rows, (n) => "import-" + n, {
+      account: "checking",
+      batch: "batch-1",
+    });
     const plan = planStatementImport(
       baseline.ledger.transactions,
       items,
@@ -645,7 +660,10 @@ test("validated statement import reconciles with independent PostgreSQL counts a
       [id],
     );
     assert.deepEqual(summary, { count: 4, net: "7951", posted: "8951" });
-    const replay = statementTransactions(parsed.rows, (n) => "replay-" + n);
+    const replay = statementTransactions(parsed.rows, (n) => "replay-" + n, {
+      account: "checking",
+      batch: "batch-2",
+    });
     const repeat = planStatementImport(
       actual.ledger.transactions,
       replay,

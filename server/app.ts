@@ -1,3 +1,4 @@
+import { ASSISTANT_HISTORY_LIMIT } from "../src/domain/assistant-prompts";
 import helmet from "helmet";
 import { accountLink, Mailer } from "./mail";
 import { randomUUID } from "node:crypto";
@@ -346,7 +347,7 @@ export function createApp(
         typeof body.useModel !== "boolean" ||
         (body.previousQuestions !== undefined &&
           (!Array.isArray(body.previousQuestions) ||
-            body.previousQuestions.length > 8 ||
+            body.previousQuestions.length > ASSISTANT_HISTORY_LIMIT ||
             body.previousQuestions.some(
               (q: unknown) => typeof q !== "string" || q.length > 1200,
             )))

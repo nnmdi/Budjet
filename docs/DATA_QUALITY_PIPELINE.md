@@ -61,20 +61,28 @@ demo statement is bundled, and tests use temporary fictional records only.
 
 ## Limitations and production gates
 
-Fingerprint matching is a heuristic, scoped to the existing ledger and
-budget, not to a verified bank account or immutable upstream transaction ID.
-Identical purchases in different accounts mapped to the same budget can be
-misidentified; changed descriptions/categories may evade matching. Do not
-claim perfect deduplication across institutions. CSVs with separate debit and
+New statement imports require an account nickname. Their normalized source
+fingerprint and account nickname form the matching key, independent of budget
+assignment. A versioned import_key records source nickname, import batch ID,
+nonblank CSV record number, and original normalized fingerprint. Settings shows
+surviving rows and batches per nickname. Legacy records without source metadata
+are flagged for review rather than assumed to belong to that account.
+Nicknames are user-supplied, not bank-verified identifiers; reused/mistyped
+nicknames and legitimately identical transactions in different overlapping
+files remain ambiguous. Data corrections to source values can change matching.
+The metadata is mutable with its transaction and not an immutable audit log.
+CSVs with separate debit and
 credit amount columns require conversion to one signed amount column; only USD
 amounts are supported, not currency conversion. The 50,000-row check measures
 parsing and reconciliation, not browser throughput, HTTP payload feasibility,
 or a full production database load. The existing ledger/body limits still
 apply.
 
-Next: introduce versioned schema migrations, explicit source-account identity,
-import batch/row lineage and durable audit receipts; then implement authorized
-SQL rollups and running balances, with independent reference calculations.
+Next: introduce versioned schema migrations, verified source-account identity
+and a separate immutable batch/row audit log with durable receipts; then
+implement authorized SQL rollups and running balances with independent reference
+calculations. The v2 metadata uses the existing import_key column, requiring no
+schema change or data rewrite.
 Evaluate forecasting with chronological holdouts versus a simple baseline
 before treating any estimate as an accurate predictive model. Keep actual
 provider behavior, security reviews and production acceptance as separate

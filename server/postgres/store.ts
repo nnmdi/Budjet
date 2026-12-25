@@ -622,12 +622,32 @@ export class PostgresStore {
       "bills",
     ];
     const { rows } = await this.pool.query(
-      "SELECT tablename,rowsecurity FROM pg_tables WHERE schemaname='public' AND tablename=ANY($1::text[])",
+      `SELECT c.relname AS tablename, c.relrowsecurity AS rowsecurity,
+        NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid) AS no_policies,
+        NOT EXISTS (
+          SELECT 1 FROM aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+          WHERE a.grantee=0
+        ) AND NOT EXISTS (
+          SELECT 1 FROM pg_attribute col
+          CROSS JOIN LATERAL aclexplode(col.attacl) a
+          WHERE col.attrelid=c.oid AND a.grantee=0
+        ) AND NOT EXISTS (
+          SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon','authenticated')
+          AND (has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            OR has_any_column_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))
+        ) AS no_browser_grants
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])`,
       [expected],
     );
     return (
       rows.length === expected.length &&
-      rows.every((row) => row.rowsecurity === true)
+      rows.every(
+        (row) =>
+          row.rowsecurity === true &&
+          row.no_policies === true &&
+          row.no_browser_grants === true,
+      )
     );
   }
 

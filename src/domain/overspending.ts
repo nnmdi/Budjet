@@ -39,6 +39,15 @@ export function spendingStatus(
           t.status !== "scheduled",
       )
       .reduce((sum, t) => sum + cents(t.amount), 0);
+    const scheduled = ledger.transactions
+      .filter(
+        (t) =>
+          t.type === "expense" &&
+          (t.budgetId ? t.budgetId === b.id : t.budget === b.name) &&
+          dateOnly(t.date).slice(0, 7) === month &&
+          dateOnly(t.date) > day,
+      )
+      .reduce((sum, t) => sum + cents(t.amount), 0);
     const balance = cents(b.balance),
       remaining = Math.max(0, limit - spent);
     const alerts: SpendingAlert[] = [];
@@ -96,6 +105,13 @@ export function spendingStatus(
           "Approaching your monthly limit",
           `${b.name} has used ${Math.floor((spent / limit) * 100)}% of its limit. ${money(remaining)} remains for this month.`,
         );
+      else if (spent + scheduled > limit)
+        add(
+          "scheduled",
+          "warning",
+          "Scheduled expenses may exceed your limit",
+          `${b.name}: ${money(spent)} already spent plus ${money(scheduled)} scheduled this month would exceed your limit by ${money(spent + scheduled - limit)}. Review upcoming expenses.`,
+        );
       else if (
         elapsed >= 7 &&
         elapsed < days &&
@@ -112,6 +128,7 @@ export function spendingStatus(
       key,
       budget: b,
       spent,
+      scheduled,
       limit,
       reserve,
       balance,

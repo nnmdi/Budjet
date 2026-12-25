@@ -1,4 +1,5 @@
 import type { Budget, Transaction } from "../types";
+import { readStatementLineage, statementPrefix } from "./import-lineage";
 
 export interface Bill {
   id: string;
@@ -130,6 +131,12 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
     )
       throw new Error("Invalid or duplicate transaction.");
     ids.add(t.id);
+    if (
+      typeof t.importKey === "string" &&
+      t.importKey.startsWith(statementPrefix) &&
+      !readStatementLineage(t.importKey)
+    )
+      throw new Error("Invalid statement lineage.");
     const date = dateOnly(t.date);
     if (t.status && t.status !== "posted" && t.status !== "scheduled")
       throw new Error("Invalid posting status.");
@@ -309,7 +316,15 @@ export function renameBudget(
     ...state,
     budgets,
     transactions: state.transactions.map((t) =>
-      t.budget === oldName ? { ...t, budget: key, importKey: undefined } : t,
+      t.budget === oldName
+        ? {
+            ...t,
+            budget: key,
+            importKey: readStatementLineage(t.importKey)
+              ? t.importKey
+              : undefined,
+          }
+        : t,
     ),
     bills: state.bills.map((b) =>
       b.budget === oldName ? { ...b, budget: key } : b,

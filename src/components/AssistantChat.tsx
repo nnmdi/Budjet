@@ -8,7 +8,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { request } from "../hooks/useWorkspace";
-import { assistantStarterGroups } from "../domain/assistant-prompts";
+import {
+  assistantStarterGroups,
+  ASSISTANT_HISTORY_LIMIT,
+} from "../domain/assistant-prompts";
 import { formatCurrency, formatLedgerDate } from "../utils";
 
 type Message = {
@@ -59,9 +62,11 @@ const frequencyLabels: Record<string, string> = {
 export default function AssistantChat({
   enabled,
   shared,
+  visible = true,
 }: {
   enabled: boolean;
   shared: boolean;
+  visible?: boolean;
 }) {
   const [history, setHistory] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -75,22 +80,28 @@ export default function AssistantChat({
   const log = useRef<HTMLDivElement>(null);
   const active = enabled && !shared;
   useEffect(() => {
-    if (!active) return;
+    if (!active || !visible) return;
     const abort = new AbortController();
     request("/api/assistant/status", { signal: abort.signal })
       .then((x) => setAvailable(x.modelAvailable === true))
       .catch(() => {});
     return () => {
       abort.abort();
+    };
+  }, [active, visible]);
+  useEffect(
+    () => () => {
       pending.current?.abort();
       pending.current = null;
-    };
-  }, [active]);
+    },
+    [active],
+  );
   useEffect(() => {
+    if (!visible) return;
     if (history.length || busy)
       end.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
     else if (log.current) log.current.scrollTop = 0;
-  }, [history, busy]);
+  }, [history, busy, visible]);
   async function send(question = draft) {
     const clean = question.trim();
     if (!clean || clean.length > 1200 || pending.current || !active) return;
@@ -98,10 +109,12 @@ export default function AssistantChat({
     pending.current = abort;
     const previousQuestions = history
       .filter((m) => m.role === "user")
-      .slice(-8)
+      .slice(-ASSISTANT_HISTORY_LIMIT)
       .map((m) => m.text);
     setHistory((old) =>
-      [...old, { role: "user" as const, text: clean }].slice(-24),
+      [...old, { role: "user" as const, text: clean }].slice(
+        -2 * ASSISTANT_HISTORY_LIMIT,
+      ),
     );
     setDraft("");
     setSelectedDate("");
@@ -135,7 +148,7 @@ export default function AssistantChat({
               dateChoice: reply.dateChoice,
               facts: reply.facts,
             },
-          ].slice(-24),
+          ].slice(-2 * ASSISTANT_HISTORY_LIMIT),
         );
     } catch (e) {
       if (!abort.signal.aborted) {
@@ -533,8 +546,8 @@ export default function AssistantChat({
           Enter to send · Shift+Enter for a new line.
         </p>
         <p className="assistant-disclaimer">
-          Chat remembers your last eight questions in this view. Estimates are
-          not guarantees.
+          Chat remembers your last 24 questions until you clear chat, refresh,
+          sign out or switch workspaces. Estimates are not guarantees.
         </p>
       </div>
       <aside className="assistant-settings" aria-label="Assistant settings">

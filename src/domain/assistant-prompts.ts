@@ -1,3 +1,4 @@
+export const ASSISTANT_HISTORY_LIMIT = 24;
 // Original wording adapted from recurring themes in public budgeting FAQs.
 // Source mapping and scope: docs/ASSISTANT_STARTER_QUESTIONS.md.
 export const assistantStarterGroups = [

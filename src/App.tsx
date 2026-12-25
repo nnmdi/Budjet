@@ -36,6 +36,7 @@ import DashboardOverview from "./components/DashboardOverview";
 import { monthlyCashflow, weeklyCashflow } from "./domain/cashflow";
 import {
   applyStatementImport,
+  importedSources,
   type ImportReport,
 } from "./domain/statement-import";
 import AnomalyAlerts from "./components/AnomalyAlerts";
@@ -94,6 +95,10 @@ export default function App() {
   );
   const { budgets, transactions, bills: dueBills } = workspace.ledger;
   const roomId = workspace.roomId;
+  const statementSources = useMemo(
+    () => importedSources(transactions),
+    [transactions],
+  );
   const spendingScope = JSON.stringify([
     userEmail || "guest",
     roomId || "personal",
@@ -764,18 +769,25 @@ export default function App() {
               }}
             />
           )}
+        {/* Session-scoped assistant stays mounted between tabs. A change of
+            account or workspace discards the entire private conversation. */}
+        <div
+          className={currentTab === "assistant" ? "bento-workspace" : "hidden"}
+          hidden={currentTab !== "assistant"}
+        >
+          <AssistantChat
+            key={JSON.stringify([userEmail, roomId])}
+            enabled={apiAvailable && Boolean(userEmail)}
+            shared={Boolean(roomId)}
+            visible={currentTab === "assistant"}
+          />
+        </div>
         {/* --- ROUTED WORKSPACE VIEWS --- */}
         <div
           className="bento-workspace"
           key={`${currentTab}-${activeBudgetFilter ?? "all"}`}
         >
-          {currentTab === "assistant" ? (
-            <AssistantChat
-              key={JSON.stringify([userEmail, roomId])}
-              enabled={apiAvailable && Boolean(userEmail)}
-              shared={Boolean(roomId)}
-            />
-          ) : currentTab === "calculator" ? (
+          {currentTab === "assistant" ? null : currentTab === "calculator" ? (
             <Calculator budgets={budgets} />
           ) : currentTab === "budgets" && !activeBudgetFilter ? (
             // Tab 2: Budgets overview grid representation
@@ -808,11 +820,7 @@ export default function App() {
             </div>
           ) : currentTab === "projections" ? (
             // Tab: Smart Projections & Asset Forecasts
-            <SmartProjections
-              budgets={budgets}
-              transactions={transactions}
-              dueBills={dueBills}
-            />
+            <SmartProjections ledger={workspace.ledger} />
           ) : currentTab === "settings" ? (
             <div className="bg-white border border-slate-200 rounded-xl p-6 max-w-2xl space-y-4 text-slate-700">
               <h3 className="text-lg font-bold text-slate-900">
@@ -827,6 +835,34 @@ export default function App() {
                   ? "Changes save after the server accepts them. If another editor changes this workspace first, reload the latest revision before retrying."
                   : "Changes save as one snapshot in this browser. Local profiles do not restrict access. Keep exported backups somewhere private."}
               </p>
+              <section
+                className="border-t border-slate-200 pt-4 space-y-2"
+                aria-label="Statement import sources"
+              >
+                <h4 className="font-semibold">Statement import sources</h4>
+                {statementSources.length ? (
+                  statementSources.map((source) => (
+                    <div
+                      key={source.account}
+                      className="flex flex-wrap justify-between gap-2 text-sm"
+                    >
+                      <span>{source.account}</span>
+                      <span>
+                        {source.rows} saved records · {source.batches} imports
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm">
+                    No source-tagged statement records yet.
+                  </p>
+                )}
+                <p className="text-xs text-slate-600">
+                  Counts reflect records currently saved in this workspace, not
+                  a permanent audit log. Older imports may not have a source
+                  nickname.
+                </p>
+              </section>
               <button
                 onClick={exportBackup}
                 className="rounded-xl bg-brand-700 p-3 text-white"
@@ -1408,7 +1444,10 @@ export default function App() {
                       setActiveBudgetFilter(name);
                     }}
                   />
-                  <AnomalyAlerts transactions={transactions} />
+                  <AnomalyAlerts
+                    transactions={transactions}
+                    timeZone={workspace.ledger.timeZone}
+                  />
                 </div>
                 <aside
                   className="dashboard-side-column"

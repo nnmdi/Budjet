@@ -363,3 +363,49 @@ test("multiple question answers remain visible and separated even with an AI sum
     globalThis.fetch = native;
   }
 });
+
+test("navigating away and back preserves session conversation; changing scope clears it", async () => {
+  const native = globalThis.fetch;
+  const calls: any[] = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).endsWith("/status"))
+      return new Response(JSON.stringify({ modelAvailable: false }));
+    calls.push(JSON.parse(String(opts?.body)));
+    return new Response(
+      JSON.stringify({
+        answer: "Verified session response",
+        mode: "local",
+        asOf: "2026-12-25",
+      }),
+    );
+  };
+  try {
+    const view = render(
+      <AssistantChat key="a-personal" enabled shared={false} visible />,
+    );
+    fireEvent.change(view.getByLabelText("Ask about your finances"), {
+      target: { value: "Save $100 weekly" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Send question" }));
+    await waitFor(() => assert.ok(view.getByText("Verified session response")));
+    view.rerender(
+      <AssistantChat key="a-personal" enabled shared={false} visible={false} />,
+    );
+    view.rerender(
+      <AssistantChat key="a-personal" enabled shared={false} visible />,
+    );
+    assert.ok(view.getByText("Verified session response"));
+    fireEvent.change(view.getByLabelText("Ask about your finances"), {
+      target: { value: "What if I increase that to $250?" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Send question" }));
+    await waitFor(() => assert.equal(calls.length, 2));
+    assert.deepEqual(calls[1].previousQuestions, ["Save $100 weekly"]);
+    view.rerender(
+      <AssistantChat key="b-personal" enabled shared={false} visible />,
+    );
+    assert.equal(view.queryByText("Verified session response"), null);
+  } finally {
+    globalThis.fetch = native;
+  }
+});

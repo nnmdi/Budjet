@@ -76,11 +76,11 @@ interval, interest or unrecorded spending trend is estimated.
 
 ## Memory and privacy
 
-The assistant replays up to eight recent user questions in the current
+The assistant replays up to 24 recent user questions in the current
 conversation to resolve supported scenario fragments. A new scenario replaces
 the previous one; an unrelated question resets scenario context. The view
 retains a bounded transcript, not persistent memory across sessions. Clearing
-chat or leaving the view resets it. A relative date is evaluated using the
+chat, refreshing, signing out, changing accounts or changing workspaces resets it. Navigating between tabs within the same session retains it. A relative date is evaluated using the
 current workspace day at each request. The model, when explicitly enabled,
 receives up to four prior user questions, summarized ledger facts and any
 verified calculation. It may make mistakes; its interpretation is labeled
@@ -130,4 +130,4 @@ and text-to-speech. Deploy to production only after acceptance.
 - Quality gates are TypeScript checking, the complete test suite, both builds,
   and disposable PostgreSQL integration in CI. Live Luna behavior and browser
   presentation still need acceptance on a configured development environment.
-  The last-eight-question context window is bounded and not persistent memory.
+  The last-24-question context window is bounded and not persistent memory.

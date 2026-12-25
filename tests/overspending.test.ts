@@ -126,3 +126,28 @@ test("daily allowance handles final day and cents precisely", () => {
   assert.equal(s.daysLeft, 1);
   assert.equal(s.dailyAllowance, 1999);
 });
+
+test("scheduled expense warns before hitting eighty percent without inflating posted spending", () => {
+  const { l, rules } = fixture(25);
+  l.transactions.push(
+    { ...l.transactions[0], id: "upcoming", date: "2026-10-22", amount: 80 },
+    {
+      ...l.transactions[0],
+      id: "next-month",
+      date: "2026-11-01",
+      amount: 1000,
+    },
+    {
+      ...l.transactions[0],
+      id: "income",
+      date: "2026-10-20",
+      type: "profit",
+      amount: 400,
+    },
+  );
+  const status = spendingStatus(l, rules, now)[0];
+  assert.equal(status.spent, 2500);
+  assert.equal(status.scheduled, 8000);
+  assert.equal(status.alerts.length, 1);
+  assert.equal(JSON.parse(status.alerts[0].id)[2], "scheduled");
+});

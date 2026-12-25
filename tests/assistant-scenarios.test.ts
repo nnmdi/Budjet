@@ -595,3 +595,20 @@ test("exact-cent comparisons and revisions reconcile across fixed daily and week
     }
   }
 });
+
+test("scenario context survives more than eight successive amount edits", () => {
+  const initial =
+    'Save $100 every 14 days starting today by 2027-01-20 into "Savings"';
+  const history = [
+    initial,
+    ...Array.from(
+      { length: 12 },
+      (_, i) => `What if I increase that to $${150 + i}?`,
+    ),
+  ];
+  const p = projection("What if I increase that to $250?", history);
+  assert.equal(p.scope, "Savings");
+  assert.equal(p.frequency, "Bi-weekly");
+  assert.equal(p.occurrences, 3);
+  assert.equal(p.alternatives[0].projectedCents, 125000);
+});

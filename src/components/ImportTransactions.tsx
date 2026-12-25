@@ -18,6 +18,7 @@ import {
   parseStatement,
   planStatementImport,
   importReport,
+  importedSources,
   statementTransactions,
   type ImportReport,
   type StatementMapping,
@@ -78,6 +79,12 @@ export default function ImportTransactions({
   const [reading, setReading] = useState(false);
   const [receipt, setReceipt] = useState<ImportReport | null>(null);
   const [page, setPage] = useState(0);
+  const [sourceAccount, setSourceAccount] = useState("");
+  const [legacyAcknowledged, setLegacyAcknowledged] = useState(false);
+  const sources = useMemo(
+    () => importedSources(existingTransactions),
+    [existingTransactions],
+  );
   const input = useRef<HTMLInputElement>(null);
   const readGeneration = useRef(0);
   const submitting = useRef(false);
@@ -98,6 +105,7 @@ export default function ImportTransactions({
     setIssues(result.issues);
     setMappingError(result.mappingError || "");
     setPage(0);
+    setLegacyAcknowledged(false);
     setError("");
   };
 
@@ -105,6 +113,8 @@ export default function ImportTransactions({
     if (!selected || submitting.current) return;
     const generation = ++readGeneration.current;
     setFile(null);
+    setSourceAccount("");
+    setLegacyAcknowledged(false);
     setRows([]);
     setIssues([]);
     setMappingError("");
@@ -136,6 +146,8 @@ export default function ImportTransactions({
   const clear = () => {
     ++readGeneration.current;
     setFile(null);
+    setSourceAccount("");
+    setLegacyAcknowledged(false);
     setRows([]);
     setIssues([]);
     setMappingError("");
@@ -155,18 +167,20 @@ export default function ImportTransactions({
   };
   const revise = (record: number, update: Partial<StatementRow>) => {
     setError("");
+    setLegacyAcknowledged(false);
     setRows((previous) =>
       previous.map((r) => (r.record === record ? { ...r, ...update } : r)),
     );
   };
   const preview = useMemo(() => {
-    if (!file || mappingError || issues.length)
+    if (!file || mappingError || issues.length || !sourceAccount.trim())
       return { plan: null, error: "" };
     try {
       // Preview IDs are never stored; commit assigns random IDs.
       const items = statementTransactions(
         rows,
         (n) => `preview-statement-${n}`,
+        { account: sourceAccount, batch: "preview" },
       );
       return {
         plan: planStatementImport(existingTransactions, items, existingBudgets),
@@ -175,10 +189,23 @@ export default function ImportTransactions({
     } catch (e) {
       return { plan: null, error: (e as Error).message };
     }
-  }, [file, mappingError, issues, rows, existingTransactions, existingBudgets]);
+  }, [
+    file,
+    mappingError,
+    issues,
+    rows,
+    existingTransactions,
+    existingBudgets,
+    sourceAccount,
+  ]);
 
   const commit = async () => {
-    if (!preview.plan || preview.plan.selected.rows === 0 || submitting.current)
+    if (
+      !preview.plan ||
+      preview.plan.selected.rows === 0 ||
+      submitting.current ||
+      (preview.plan.possibleLegacyMatches > 0 && !legacyAcknowledged)
+    )
       return;
     const report = importReport(preview.plan);
     if (report.inserted.rows === 0) {
@@ -192,6 +219,7 @@ export default function ImportTransactions({
       const items = statementTransactions(
         rows,
         () => `tx-${crypto.randomUUID()}`,
+        { account: sourceAccount, batch: crypto.randomUUID() },
       );
       if (await onImportComplete(items, report)) setReceipt(report);
       else
@@ -317,6 +345,29 @@ export default function ImportTransactions({
           </div>
           <fieldset disabled={busy} className="space-y-3">
             <legend className="font-semibold">Map statement columns</legend>
+            <label className="block text-sm font-medium">
+              Source account nickname
+              <input
+                className={field}
+                list="statement-sources"
+                value={sourceAccount}
+                maxLength={80}
+                onChange={(e) => {
+                  setSourceAccount(e.target.value);
+                  setLegacyAcknowledged(false);
+                }}
+                placeholder="e.g. Main checking"
+              />
+            </label>
+            <datalist id="statement-sources">
+              {sources.map((s) => (
+                <option key={s.account} value={s.account} />
+              ))}
+            </datalist>
+            <p className="text-xs text-slate-600">
+              Use the same nickname for repeat imports from this account. Do not
+              enter account numbers or credentials.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {(Object.keys(labels) as (keyof StatementMapping)[]).map(
                 (key) => (
@@ -435,11 +486,25 @@ export default function ImportTransactions({
                 </table>
               </div>
               <p className="text-xs text-slate-600">
-                Matching uses budget, date, direction, amount and description,
-                including repeated identical purchases. Separate bank accounts
-                are not identified yet; review matches carefully. Net amount
-                includes scheduled entries, not just today's balance.
+                Matches use the source nickname and original normalized date,
+                direction, amount and description—not the destination budget.
+                Review matches carefully. Net imported amounts include scheduled
+                entries.
               </p>
+              {report.possibleLegacyMatches > 0 && (
+                <label className="flex gap-2 items-start rounded-lg bg-amber-50 p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={legacyAcknowledged}
+                    disabled={busy}
+                    onChange={(e) => setLegacyAcknowledged(e.target.checked)}
+                  />
+                  {report.possibleLegacyMatches} new record(s) resemble older
+                  transactions without source information. Review them to avoid
+                  duplicates. I confirm that the selected new records should be
+                  added.
+                </label>
+              )}
               {report.newBudgets.length > 0 && (
                 <p className="text-sm">
                   New budgets with $0 opening balances:{" "}
@@ -591,7 +656,12 @@ export default function ImportTransactions({
             <button
               type="button"
               className="rounded-lg bg-brand-700 px-5 py-3 text-white font-semibold disabled:opacity-50"
-              disabled={busy || !preview.plan || !preview.plan.selected.rows}
+              disabled={
+                busy ||
+                !preview.plan ||
+                !preview.plan.selected.rows ||
+                (preview.plan.possibleLegacyMatches > 0 && !legacyAcknowledged)
+              }
               onClick={commit}
             >
               {busy ? "Saving…" : "Confirm import"}

@@ -61,6 +61,12 @@ test("importer retains preview on failed save, prevents repeated submits and sho
     />,
   );
   upload(view, csv);
+  await waitFor(() =>
+    assert.ok(view.getByLabelText("Source account nickname")),
+  );
+  fireEvent.change(view.getByLabelText("Source account nickname"), {
+    target: { value: "Checking" },
+  });
   await waitFor(() => assert.ok(view.getByText("Import reconciliation")));
   const button = view.getByRole("button", { name: "Confirm import" });
   fireEvent.click(button);

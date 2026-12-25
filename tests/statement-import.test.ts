@@ -190,3 +190,70 @@ test("50,000-row statement fixture reconciles all counts and exact cents without
   assert.equal(plan.inserted.expenseCents, 50000);
   assert.equal(plan.duplicates.rows, 0);
 });
+
+test("account-scoped lineage survives budget reassignment and distinguishes identical purchases across sources", async () => {
+  const { importedSources } = await import("../src/domain/statement-import");
+  const { readStatementLineage } = await import("../src/domain/import-lineage");
+  const { renameBudget } = await import("../src/domain/ledger");
+  const input = statementTransactions(parsed().rows, (n) => "first-" + n, {
+    account: "Main Checking",
+    batch: "batch-1",
+  });
+  const initial = fixture();
+  const p = planStatementImport(
+    initial.transactions,
+    input,
+    Object.keys(initial.budgets),
+  );
+  const saved = applyStatementImport(initial, input, importReport(p));
+  const renamed = renameBudget(saved, "General", "Daily");
+  assert.equal(
+    readStatementLineage(renamed.transactions[0].importKey)?.batch,
+    "batch-1",
+  );
+  const same = statementTransactions(parsed().rows, (n) => "second-" + n, {
+    account: "main checking",
+    batch: "batch-2",
+  });
+  const samePlan = planStatementImport(
+    renamed.transactions,
+    same,
+    Object.keys(renamed.budgets),
+  );
+  assert.equal(samePlan.inserted.rows, 0);
+  const other = statementTransactions(parsed().rows, (n) => "third-" + n, {
+    account: "Visa",
+    batch: "batch-3",
+  });
+  const otherPlan = planStatementImport(
+    renamed.transactions,
+    other,
+    Object.keys(renamed.budgets),
+  );
+  assert.equal(otherPlan.inserted.rows, 4);
+  const next = applyStatementImport(renamed, other, importReport(otherPlan));
+  assert.deepEqual(importedSources(next.transactions), [
+    { account: "main checking", batches: 1, rows: 4 },
+    { account: "visa", batches: 1, rows: 4 },
+  ]);
+});
+test("tagged imports flag older unscoped matches instead of falsely identifying the source", () => {
+  const original = items(),
+    state = addTransactions(
+      createBudget(fixture(), "New", 0, "new"),
+      original,
+      true,
+    );
+  const incoming = statementTransactions(
+    parsed().rows,
+    (n) => "incoming-" + n,
+    { account: "Checking", batch: "batch" },
+  );
+  const p = planStatementImport(
+    state.transactions,
+    incoming,
+    Object.keys(state.budgets),
+  );
+  assert.equal(p.inserted.rows, 4);
+  assert.equal(p.possibleLegacyMatches, 4);
+});
