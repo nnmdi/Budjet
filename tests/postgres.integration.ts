@@ -9,6 +9,15 @@ import path from "node:path";
 import { PostgresStore } from "../server/postgres/store";
 import { Store } from "../server/store";
 import { readLedger } from "../server/postgres/ledger-store";
+import { parseCSV } from "../src/domain/csv";
+import {
+  detectStatementMapping,
+  parseStatement,
+  statementTransactions,
+  planStatementImport,
+  importReport,
+  applyStatementImport,
+} from "../src/domain/statement-import";
 import { migrate } from "../server/postgres/migrate";
 import {
   createBudget,
@@ -596,5 +605,61 @@ test("authenticated assistant reads PostgreSQL personal ledger without changing 
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+test("validated statement import reconciles with independent PostgreSQL counts and cents; replay is idempotent", async () => {
+  await withDatabase(async (pool, store) => {
+    const user = await account(store, "statement@example.test");
+    const id = `personal:${user.id}`;
+    const baseline = await store.read(id, user.id);
+    const [header, ...records] = parseCSV(
+      "Date,Description,Amount,Type,Budget\n2020-01-01,Pay,100.01,Credit,General\n2020-01-02,Coffee,5.25,Debit,General\n2020-01-02,Coffee,5.25,Debit,General\n2099-01-01,Future,10.00,Debit,General",
+    );
+    const parsed = parseStatement(
+      header,
+      records,
+      detectStatementMapping(header),
+      false,
+    );
+    assert.equal(parsed.issues.length, 0);
+    const items = statementTransactions(parsed.rows, (n) => "import-" + n);
+    const plan = planStatementImport(
+      baseline.ledger.transactions,
+      items,
+      Object.keys(baseline.ledger.budgets),
+    );
+    const desired = applyStatementImport(
+      baseline.ledger,
+      items,
+      importReport(plan),
+    );
+    const saved = await store.write(id, user.id, desired, baseline.version);
+    const actual = await store.read(id, user.id);
+    assert.deepEqual(actual, saved);
+    assert.equal(actual.ledger.budgets.General.balance, 89.51);
+    const {
+      rows: [summary],
+    } = await pool.query(
+      "SELECT count(*)::int AS count, sum(CASE WHEN type='profit' THEN amount_cents ELSE -amount_cents END)::text AS net, sum(CASE WHEN date <= CURRENT_DATE THEN CASE WHEN type='profit' THEN amount_cents ELSE -amount_cents END ELSE 0 END)::text AS posted FROM transactions WHERE ledger_id=$1",
+      [id],
+    );
+    assert.deepEqual(summary, { count: 4, net: "7951", posted: "8951" });
+    const replay = statementTransactions(parsed.rows, (n) => "replay-" + n);
+    const repeat = planStatementImport(
+      actual.ledger.transactions,
+      replay,
+      Object.keys(actual.ledger.budgets),
+    );
+    assert.equal(repeat.duplicates.rows, 4);
+    assert.equal(repeat.inserted.rows, 0);
+    assert.equal(
+      applyStatementImport(actual.ledger, replay, importReport(repeat)),
+      actual.ledger,
+    );
+    assert.throws(
+      () => applyStatementImport(actual.ledger, replay, importReport(plan)),
+      /workspace changed/,
+    );
   });
 });

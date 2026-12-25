@@ -34,6 +34,10 @@ import AssistantChat from "./components/AssistantChat";
 import ActiveBudgets from "./components/ActiveBudgets";
 import DashboardOverview from "./components/DashboardOverview";
 import { monthlyCashflow, weeklyCashflow } from "./domain/cashflow";
+import {
+  applyStatementImport,
+  type ImportReport,
+} from "./domain/statement-import";
 import AnomalyAlerts from "./components/AnomalyAlerts";
 import { useSpendingPreferences } from "./hooks/useSpendingPreferences";
 import { spendingStatus } from "./domain/overspending";
@@ -295,16 +299,9 @@ export default function App() {
     void workspace.edit((current) => deleteTransactions(current, ids));
   const handleImportTransactionsBatch = (
     items: Transaction[],
-    names: string[],
-  ) => {
-    void workspace.edit((current) => {
-      let next = current;
-      for (const name of names)
-        if (!Object.hasOwn(next.budgets, name))
-          next = createBudget(next, name, 0);
-      return addTransactions(next, items, true);
-    });
-  };
+    report: ImportReport,
+  ) =>
+    workspace.edit((current) => applyStatementImport(current, items, report));
   const handleCreateNewBudget = () => {
     const value = newBalanceInput.trim() ? Number(newBalanceInput) : 0;
     void workspace.edit((current) =>
@@ -801,6 +798,7 @@ export default function App() {
             // Tab 3: Transactions complete dataset spreadsheet listing
             <div className="max-w-7xl mx-auto">
               <RecentActivity
+                key={spendingScope}
                 transactions={transactions}
                 mode="budget-view"
                 onDeleteTransactions={handleDeleteTransactionsBatch}
@@ -1355,6 +1353,7 @@ export default function App() {
                 {/* Interactive filtered activity table sheet segment */}
                 <div className="lg:col-span-2">
                   <RecentActivity
+                    key={spendingScope}
                     transactions={transactions}
                     mode="budget-view"
                     selectedBudgetFilter={activeBudgetFilter}

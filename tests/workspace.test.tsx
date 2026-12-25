@@ -32,7 +32,10 @@ test("local workspace serializes commands, persists one atomic snapshot and supp
   );
   await waitFor(() => assert.equal(result.current.ready, true));
   await act(async () => {
-    await result.current.edit((s) => createBudget(s, "A", 1000, "a"));
+    assert.equal(
+      await result.current.edit((s) => createBudget(s, "A", 1000, "a")),
+      true,
+    );
     await result.current.edit((s) => createBudget(s, "B", 500, "b"));
   });
   await act(async () => {
@@ -189,7 +192,10 @@ test("hosted commands save serially against current revisions; conflicts keep th
   assert.equal(result.current.ledger.budgets.B.balance, 500);
   reject = true;
   await act(async () => {
-    await result.current.edit((s) => createBudget(s, "Rejected", 1, "r"));
+    assert.equal(
+      await result.current.edit((s) => createBudget(s, "Rejected", 1, "r")),
+      false,
+    );
   });
   assert.equal(result.current.ledger.budgets.Rejected, undefined);
   assert.match(errors[0], /not confirmed/);

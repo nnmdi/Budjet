@@ -1,4 +1,5 @@
 import { stringifyCSV } from "../domain/csv";
+import type { ImportReport } from "../domain/statement-import";
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -25,8 +26,8 @@ interface RecentActivityProps {
   onDeleteTransactions?: (ids: string[]) => void;
   onImportTransactions?: (
     importedTx: Transaction[],
-    newBudgetsToCreate: string[],
-  ) => void;
+    report: ImportReport,
+  ) => Promise<boolean>;
   onViewAll?: () => void;
   existingBudgetNames?: string[];
 }
@@ -206,10 +207,8 @@ export default function RecentActivity({
     return (
       <ImportTransactions
         existingBudgets={existingBudgetNames || []}
-        onImportComplete={(newData, missingBudgets) => {
-          onImportTransactions(newData, missingBudgets);
-          setIsImporting(false);
-        }}
+        existingTransactions={transactions}
+        onImportComplete={onImportTransactions}
         onCancel={() => setIsImporting(false)}
       />
     );

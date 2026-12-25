@@ -29,3 +29,25 @@ test("CSV export neutralizes spreadsheet formulas in text without changing numer
     '"\'=1+1",-100,"\'@SUM(A:A)"',
   );
 });
+
+test("CSV amount and date validation never silently repairs malformed values", () => {
+  for (const raw of [
+    "1,2",
+    "1 2",
+    "1$2",
+    "(-10)",
+    "1,23.45",
+    "1.234",
+    "10000000001",
+  ])
+    assert.throws(() => moneyFromCSV(raw), Error, raw);
+  for (const raw of ["2026-01-01garbage", "2026-01-01T99:99", "2026-02-29"])
+    assert.throws(() => dateFromCSV(raw), Error, raw);
+  assert.equal(moneyFromCSV("-$1,234.56"), -1234.56);
+  assert.equal(dateFromCSV("2026-01-01T23:59:59Z"), "2026-01-01");
+});
+test("CSV size and data record limits also include the final record", () => {
+  assert.equal(parseCSV("a\n" + "b\n".repeat(49999) + "b").length, 50001);
+  assert.throws(() => parseCSV("a\n" + "b\n".repeat(50000) + "b"), /50,000/);
+  assert.throws(() => parseCSV("é".repeat(5_000_001)), /10 MB/);
+});

@@ -1,6 +1,9 @@
-import { dateOnly } from "./ledger";
+import { cents, dateOnly } from "./ledger";
 export function parseCSV(source: string): string[][] {
-  if (source.length > 10_000_000)
+  if (
+    source.length > 10_000_000 ||
+    new TextEncoder().encode(source).length > 10_000_000
+  )
     throw new Error("CSV exceeds the 10 MB limit.");
   const rows: string[][] = [];
   let row: string[] = [],
@@ -45,20 +48,31 @@ export function parseCSV(source: string): string[][] {
   if (quoted) throw new Error("CSV has an unclosed quoted field.");
   row.push(cell);
   if (row.some((x) => x.trim())) rows.push(row);
+  if (rows.length > 50001) throw new Error("CSV exceeds 50,000 rows.");
   return rows;
 }
 export function moneyFromCSV(raw: string): number {
-  let value = raw.trim().replace(/[$,\s]/g, "");
-  if (/^\(.*\)$/.test(value)) value = "-" + value.slice(1, -1);
-  if (!/^[+-]?\d+(\.\d{1,2})?$/.test(value)) throw new Error("Invalid amount.");
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || !amount)
-    throw new Error("Amount must be nonzero.");
-  return amount;
+  let value = raw.trim();
+  const parentheses = /^\(.*\)$/.test(value);
+  if (parentheses) value = value.slice(1, -1).trim();
+  const m = /^([+-]?)\s*\$?\s*((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?)$/.exec(
+    value,
+  );
+  if (!m || (parentheses && m[1])) throw new Error("Invalid amount.");
+  const amount = cents(Number(m[2].replace(/,/g, "")));
+  if (!amount) throw new Error("Amount must be nonzero.");
+  return (parentheses || m[1] === "-" ? -amount : amount) / 100;
 }
 export function dateFromCSV(raw: string): string {
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw.trim())) return dateOnly(raw.trim());
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw.trim());
+  const value = raw.trim();
+  // Statements use the displayed calendar date, not a timezone conversion.
+  if (
+    /^\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/.test(
+      value,
+    )
+  )
+    return dateOnly(value);
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
   if (!m) throw new Error("Use YYYY-MM-DD or M/D/YYYY dates.");
   return dateOnly(`${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`);
 }

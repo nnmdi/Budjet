@@ -111,23 +111,23 @@ export default function useWorkspace(
   ) => {
     if (transitioning.current) {
       onError("Wait for the workspace switch to finish.");
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const token = generation.current;
     const job = async () => {
-      if (token !== generation.current || locked.current) return;
+      if (token !== generation.current || locked.current) return false;
       setBusy(true);
       try {
         const before = normalizeLedger(ref.current);
         let after: Ledger;
         if (kind === "undo") {
-          if (!undo.current.length) return;
+          if (!undo.current.length) return true;
           after = normalizeLedger(undo.current.at(-1)!);
         } else if (kind === "redo") {
-          if (!redo.current.length) return;
+          if (!redo.current.length) return true;
           after = normalizeLedger(redo.current.at(-1)!);
         } else after = normalizeLedger(transform(before));
-        if (JSON.stringify(after) === JSON.stringify(ref.current)) return;
+        if (JSON.stringify(after) === JSON.stringify(ref.current)) return true;
         if (email && hosted) {
           const data = await request(
             room.current ? `/api/rooms/${room.current}` : "/api/workspace",
@@ -136,11 +136,11 @@ export default function useWorkspace(
               body: JSON.stringify({ ledger: after, version: version.current }),
             },
           );
-          if (token !== generation.current) return;
+          if (token !== generation.current) return false;
           version.current = data.version;
           after = normalizeLedger(data.ledger);
         } else if (email) saveLocal(email, after);
-        if (token !== generation.current) return;
+        if (token !== generation.current) return false;
         if (kind === "undo") {
           undo.current.pop();
           redo.current.push(before);
@@ -153,6 +153,7 @@ export default function useWorkspace(
           redo.current = [];
         }
         publish(after);
+        return true;
       } catch (e) {
         if (token === generation.current)
           onError(
@@ -161,12 +162,14 @@ export default function useWorkspace(
                 ? " Save not confirmed. Reload latest before retrying."
                 : " The change was not applied."),
           );
+        return false;
       } finally {
         if (token === generation.current) setBusy(false);
       }
     };
-    chain.current = chain.current.then(job, job);
-    return chain.current;
+    const result = chain.current.then(job, job);
+    chain.current = result;
+    return result;
   };
   useEffect(() => {
     if (!ready) return;
