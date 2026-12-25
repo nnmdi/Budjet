@@ -30,6 +30,7 @@ import { formatCurrency, generateScheduleDates } from "./utils";
 
 // Component imports
 import Sidebar from "./components/Sidebar";
+import FinancialAccounts from "./components/FinancialAccounts";
 import AssistantChat from "./components/AssistantChat";
 import ActiveBudgets from "./components/ActiveBudgets";
 import DashboardOverview from "./components/DashboardOverview";
@@ -61,6 +62,7 @@ import {
   removeBudget,
   renameBudget,
   resetBalance,
+  setBudgetMode,
   settleBill,
   todayIn,
   cents,
@@ -115,6 +117,7 @@ export default function App() {
   const executeUndo = () => void workspace.undo(),
     executeRedo = () => void workspace.redo();
   const [txAmount, setTxAmount] = useState("");
+  const [txAccount, setTxAccount] = useState("");
   const [txType, setTxType] = useState<"profit" | "expense">("expense");
   const [txRecurrence, setTxRecurrence] = useState("one-time"),
     [txCustomWeeks, setTxCustomWeeks] = useState("3"),
@@ -256,10 +259,14 @@ export default function App() {
       description:
         txDescription.trim() || `Transaction on ${activeBudgetFilter}`,
       recurrence: txRecurrence,
+      ...(workspace.ledger.accounts?.some((a) => a.id === txAccount)
+        ? { accountId: txAccount }
+        : {}),
     }));
     void workspace.edit((current) => addTransactions(current, items));
     setTxAmount("");
     setTxDescription("");
+    setTxAccount("");
     setTxRecurrence("one-time");
   };
   useEffect(() => {
@@ -337,7 +344,13 @@ export default function App() {
       ...current,
       budgets: {
         ...current.budgets,
-        [name]: { ...current.budgets[name], targetBalance: goal },
+        [name]: {
+          ...current.budgets[name],
+          targetBalance: goal,
+          ...(goal !== undefined && current.budgets[name]?.mode === "tracking"
+            ? { mode: "funded" as const }
+            : {}),
+        },
       },
     }));
   const handleDeleteBudgetDirect = (name: string) => setBudgetToDelete(name);
@@ -438,7 +451,9 @@ export default function App() {
     }
 
     // Case 3: Has budget(s) running thin (< $100 or negative)
-    const thinBudget = budgetList.find((b) => b.balance < 100);
+    const thinBudget = budgetList.find(
+      (b) => b.mode !== "tracking" && b.balance < 100,
+    );
     if (thinBudget) {
       return {
         text: (
@@ -488,8 +503,10 @@ export default function App() {
       text: (
         <>
           Your largest budget, <strong>{topBudget.name}</strong>, holds{" "}
-          <strong>{formatCurrency(topBudget.balance)}</strong> in available
-          funds. Review its balance and savings goal.
+          <strong>{formatCurrency(topBudget.balance)}</strong> in{" "}
+          {topBudget.mode === "tracking"
+            ? "recorded net activity. Review the account and spending categories."
+            : "available funds. Review its balance and savings goal."}
         </>
       ),
       actionLabel: `Focus on ${topBudget.name}`,
@@ -789,6 +806,13 @@ export default function App() {
         >
           {currentTab === "assistant" ? null : currentTab === "calculator" ? (
             <Calculator budgets={budgets} />
+          ) : currentTab === "accounts" ? (
+            <FinancialAccounts
+              key={spendingScope}
+              ledger={workspace.ledger}
+              edit={workspace.edit}
+              busy={workspace.busy}
+            />
           ) : currentTab === "budgets" && !activeBudgetFilter ? (
             // Tab 2: Budgets overview grid representation
             <div className="space-y-6 max-w-7xl mx-auto">
@@ -816,6 +840,9 @@ export default function App() {
                 onDeleteTransactions={handleDeleteTransactionsBatch}
                 onImportTransactions={handleImportTransactionsBatch}
                 existingBudgetNames={Object.keys(budgets)}
+                existingAccounts={workspace.ledger.accounts?.map(
+                  (a) => a.nickname,
+                )}
               />
             </div>
           ) : currentTab === "projections" ? (
@@ -884,16 +911,49 @@ export default function App() {
               >
                 <div className="space-y-3 z-10 flex-1">
                   <span className="text-xs font-bold text-slate-600 uppercase tracking-widest font-sans">
-                    Total Available Balance
+                    {budgets[activeBudgetFilter]?.mode === "tracking"
+                      ? "Recorded net activity"
+                      : "Total Available Balance"}
                   </span>
                   <h1 className="text-3xl md:text-4xl font-extrabold font-mono tracking-tight text-slate-900 mt-1">
                     {formatCurrency(budgets[activeBudgetFilter]?.balance || 0)}
                   </h1>
+                  {budgets[activeBudgetFilter]?.mode === "tracking" ? (
+                    <button
+                      className="text-sm text-brand-700 font-semibold underline"
+                      onClick={() =>
+                        void workspace.edit((l) =>
+                          setBudgetMode(l, activeBudgetFilter, "funded"),
+                        )
+                      }
+                    >
+                      Treat as funded budget
+                    </button>
+                  ) : budgets[activeBudgetFilter]?.openingBalanceCents === 0 &&
+                    budgets[activeBudgetFilter]?.targetBalance === undefined &&
+                    !workspace.ledger.transfers?.some(
+                      (t) =>
+                        t.fromBudgetId === budgets[activeBudgetFilter]?.id ||
+                        t.toBudgetId === budgets[activeBudgetFilter]?.id,
+                    ) ? (
+                    <button
+                      className="text-sm text-brand-700 font-semibold underline"
+                      onClick={() =>
+                        void workspace.edit((l) =>
+                          setBudgetMode(l, activeBudgetFilter, "tracking"),
+                        )
+                      }
+                    >
+                      Track spending without allocated funds
+                    </button>
+                  ) : null}
                   <div className="flex items-center gap-2 mt-2">
                     <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold font-sans">
                       <TrendingUp className="w-3.5 h-3.5" />
                       <span>
-                        Posted balance · scheduled entries are separate
+                        {budgets[activeBudgetFilter]?.mode === "tracking"
+                          ? "Tracking category · not a bank overdraft or funded balance"
+                          : "Posted balance · scheduled entries are separate"}
                       </span>
                     </span>
                   </div>
@@ -1154,6 +1214,29 @@ export default function App() {
                       />
                     </div>
 
+                    {!!workspace.ledger.accounts?.length && (
+                      <label className="block text-sm font-medium">
+                        Financial account (optional)
+                        <select
+                          value={
+                            workspace.ledger.accounts.some(
+                              (a) => a.id === txAccount,
+                            )
+                              ? txAccount
+                              : ""
+                          }
+                          onChange={(e) => setTxAccount(e.target.value)}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded mt-1"
+                        >
+                          <option value="">Unassigned</option>
+                          {workspace.ledger.accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nickname}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <div className="grid grid-cols-2 gap-4">
                       {/* Choose Transaction Type */}
                       <div className="space-y-1">
@@ -1396,6 +1479,9 @@ export default function App() {
                     onDeleteTransactions={handleDeleteTransactionsBatch}
                     onImportTransactions={handleImportTransactionsBatch}
                     existingBudgetNames={Object.keys(budgets)}
+                    existingAccounts={workspace.ledger.accounts?.map(
+                      (a) => a.nickname,
+                    )}
                   />
                 </div>
               </div>

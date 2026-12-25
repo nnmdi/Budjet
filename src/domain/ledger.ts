@@ -1,5 +1,9 @@
 import type { Budget, Transaction } from "../types";
-import { readStatementLineage, statementPrefix } from "./import-lineage";
+import {
+  readStatementLineage,
+  statementPrefix,
+  normalizeSourceAccount,
+} from "./import-lineage";
 
 export interface Bill {
   id: string;
@@ -12,12 +16,26 @@ export interface Bill {
   budget?: string;
   anchorDate?: string;
 }
+export interface FinancialAccount {
+  id: string;
+  nickname: string;
+  openingBalanceCents?: number;
+}
+export interface BudgetTransfer {
+  id: string;
+  fromBudgetId: string;
+  toBudgetId: string;
+  amountCents: number;
+  date: string;
+}
 export interface Ledger {
   schemaVersion: 1;
   timeZone: string;
   budgets: Record<string, Budget>;
   transactions: Transaction[];
   bills: Bill[];
+  accounts?: FinancialAccount[];
+  transfers?: BudgetTransfer[];
 }
 export const emptyLedger = (): Ledger => ({
   schemaVersion: 1,
@@ -92,6 +110,34 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
     raw.bills.length > 1000
   )
     throw new Error("Ledger size limit exceeded.");
+  if (
+    (raw.accounts !== undefined && !Array.isArray(raw.accounts)) ||
+    (raw.transfers !== undefined && !Array.isArray(raw.transfers)) ||
+    (raw.accounts?.length ?? 0) > 1000 ||
+    (raw.transfers?.length ?? 0) > 50000
+  )
+    throw new Error("Invalid accounts or transfers.");
+  const accounts = new Map<string, FinancialAccount>();
+  for (const a of raw.accounts ?? []) {
+    if (
+      !a ||
+      typeof a.nickname !== "string" ||
+      normalizeSourceAccount(a.nickname) !== a.nickname ||
+      a.id !== sourceAccountId(a.nickname) ||
+      accounts.has(a.id) ||
+      (a.openingBalanceCents !== undefined &&
+        (!Number.isSafeInteger(a.openingBalanceCents) ||
+          Math.abs(a.openingBalanceCents) > 1e12))
+    )
+      throw new Error("Invalid financial account.");
+    accounts.set(a.id, {
+      id: a.id,
+      nickname: a.nickname,
+      ...(a.openingBalanceCents === undefined
+        ? {}
+        : { openingBalanceCents: a.openingBalanceCents }),
+    });
+  }
   const budgets: Record<string, Budget> = {};
   const budgetIds = new Set<string>();
   for (const [key, b] of Object.entries(raw.budgets)) {
@@ -101,6 +147,7 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
       typeof b.id !== "string" ||
       !b.id ||
       budgetIds.has(b.id) ||
+      (b.mode !== undefined && b.mode !== "tracking" && b.mode !== "funded") ||
       !Number.isSafeInteger(b.openingBalanceCents) ||
       Math.abs(b.openingBalanceCents!) > 1e12
     )
@@ -112,6 +159,7 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
       created: dateOnly(b.created),
       openingBalanceCents: b.openingBalanceCents,
       balance: b.openingBalanceCents! / 100,
+      ...(b.mode ? { mode: b.mode } : {}),
       ...(b.targetBalance !== undefined
         ? { targetBalance: cents(b.targetBalance) / 100 }
         : {}),
@@ -137,6 +185,16 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
       !readStatementLineage(t.importKey)
     )
       throw new Error("Invalid statement lineage.");
+    const lineage = readStatementLineage(t.importKey);
+    const accountId = lineage ? sourceAccountId(lineage.account) : t.accountId;
+    if (lineage) {
+      if (t.accountId !== undefined && t.accountId !== accountId)
+        throw new Error("Statement account mismatch.");
+      if (!accounts.has(accountId!))
+        accounts.set(accountId!, { id: accountId!, nickname: lineage.account });
+    }
+    if (accountId !== undefined && !accounts.has(accountId))
+      throw new Error("Unknown financial account.");
     const date = dateOnly(t.date);
     if (t.status && t.status !== "posted" && t.status !== "scheduled")
       throw new Error("Invalid posting status.");
@@ -153,13 +211,63 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
       recurrence: text(t.recurrence, 100),
       status: date <= day ? "posted" : "scheduled",
       ...(t.importKey ? { importKey: text(t.importKey, 1500) } : {}),
+      ...(accountId ? { accountId } : {}),
     };
     if (isPosted(tx, day))
       budgets[t.budget].balance =
         (cents(budgets[t.budget].balance) + impact(tx)) / 100;
     return tx;
   });
-  for (const b of Object.values(budgets)) cents(b.balance);
+  if (accounts.size > 1000) throw new Error("Too many financial accounts.");
+  const byId = new Map(Object.values(budgets).map((b) => [b.id!, b]));
+  const transferIds = new Set<string>();
+  const transfers = (raw.transfers ?? []).map((t) => {
+    if (
+      !t ||
+      typeof t.id !== "string" ||
+      !t.id ||
+      t.id.length > 200 ||
+      transferIds.has(t.id) ||
+      t.fromBudgetId === t.toBudgetId ||
+      !byId.has(t.fromBudgetId) ||
+      !byId.has(t.toBudgetId) ||
+      !Number.isSafeInteger(t.amountCents) ||
+      t.amountCents < 1 ||
+      t.amountCents > 1e12
+    )
+      throw new Error("Invalid budget transfer.");
+    const date = dateOnly(t.date);
+    if (date > day) throw new Error("Budget transfers cannot be scheduled.");
+    transferIds.add(t.id);
+    const from = byId.get(t.fromBudgetId)!,
+      to = byId.get(t.toBudgetId)!;
+    from.balance = (cents(from.balance) - t.amountCents) / 100;
+    to.balance = (cents(to.balance) + t.amountCents) / 100;
+    from.mode = to.mode = "funded";
+    return {
+      id: t.id,
+      fromBudgetId: t.fromBudgetId,
+      toBudgetId: t.toBudgetId,
+      amountCents: t.amountCents,
+      date,
+    };
+  });
+  // Legacy zero-funded statement categories describe net activity, not bank overdrafts.
+  const tagged = new Set<string>(),
+    manual = new Set<string>();
+  for (const t of transactions)
+    (readStatementLineage(t.importKey) ? tagged : manual).add(t.budget);
+  for (const b of Object.values(budgets)) {
+    cents(b.balance);
+    if (
+      !b.mode &&
+      b.openingBalanceCents === 0 &&
+      b.targetBalance === undefined &&
+      tagged.has(b.name) &&
+      !manual.has(b.name)
+    )
+      b.mode = "tracking";
+  }
   const billIds = new Set<string>();
   const bills = raw.bills.map((b) => {
     if (
@@ -190,13 +298,17 @@ export function normalizeLedger(raw: Ledger, now = new Date()): Ledger {
           : day,
     };
   });
-  return {
+  const result: Ledger = {
     schemaVersion: 1,
     timeZone: raw.timeZone,
     budgets,
     transactions,
     bills,
+    ...(accounts.size ? { accounts: [...accounts.values()] } : {}),
+    ...(transfers.length ? { transfers } : {}),
   };
+  financialAccountSummaries(result, now);
+  return result;
 }
 // Legacy balances already include posted history. Infer an opening balance once;
 // never replay history against the displayed current balance.
@@ -295,6 +407,7 @@ export function createBudget(
         created: todayIn(state.timeZone),
         balance,
         openingBalanceCents: cents(balance),
+        mode: "funded",
       },
     },
   });
@@ -332,6 +445,13 @@ export function renameBudget(
   });
 }
 export function removeBudget(state: Ledger, key: string): Ledger {
+  const id = state.budgets[key]?.id;
+  if (
+    state.transfers?.some((t) => t.fromBudgetId === id || t.toBudgetId === id)
+  )
+    throw new Error(
+      "This budget has transfers. Reverse or remove those transfers before deleting it.",
+    );
   const budgets = { ...state.budgets };
   delete budgets[key];
   return normalizeLedger({
@@ -354,6 +474,7 @@ export function resetBalance(
       ...state.budgets,
       [key]: {
         ...b,
+        ...(b.mode === "tracking" ? { mode: "funded" as const } : {}),
         openingBalanceCents:
           b.openingBalanceCents! + cents(balance) - cents(b.balance),
       },
@@ -429,5 +550,135 @@ export function settleBill(
           }
         : b,
     ),
+  });
+}
+
+// Account nicknames are user supplied identifiers, never verified bank IDs.
+export function sourceAccountId(nickname: string) {
+  return "statement:" + normalizeSourceAccount(nickname);
+}
+export function setFinancialAccount(
+  state: Ledger,
+  nickname: string,
+  openingBalance?: number,
+) {
+  nickname = normalizeSourceAccount(nickname);
+  const id = sourceAccountId(nickname);
+  const account: FinancialAccount = {
+    id,
+    nickname,
+    ...(openingBalance === undefined
+      ? {}
+      : { openingBalanceCents: cents(openingBalance) }),
+  };
+  return normalizeLedger({
+    ...state,
+    accounts: [...(state.accounts ?? []).filter((a) => a.id !== id), account],
+  });
+}
+export function financialAccountSummaries(state: Ledger, now = new Date()) {
+  const day = todayIn(state.timeZone, now);
+  const sums = new Map<
+    string,
+    { income: bigint; spending: bigint; rows: number }
+  >();
+  for (const t of state.transactions) {
+    const id = t.accountId;
+    if (!id || t.date > day || t.status === "scheduled") continue;
+    const sum = sums.get(id) ?? { income: 0n, spending: 0n, rows: 0 };
+    sum[t.type === "profit" ? "income" : "spending"] += BigInt(cents(t.amount));
+    sum.rows++;
+    sums.set(id, sum);
+  }
+  return (state.accounts ?? []).map((account) => {
+    const { income, spending, rows } = sums.get(account.id) ?? {
+      income: 0n,
+      spending: 0n,
+      rows: 0,
+    };
+    const exact = (n: bigint) => {
+      const result = Number(n);
+      if (!Number.isSafeInteger(result))
+        throw new Error("Account activity exceeds supported range.");
+      return result;
+    };
+    return {
+      ...account,
+      income: exact(income),
+      spending: exact(spending),
+      rows,
+      net: exact(income - spending),
+      estimatedBalance:
+        account.openingBalanceCents === undefined
+          ? undefined
+          : exact(BigInt(account.openingBalanceCents) + income - spending),
+    };
+  });
+}
+export function transferBudgetFunds(
+  state: Ledger,
+  fromBudgetId: string,
+  toBudgetId: string,
+  amount: number,
+  id: string = crypto.randomUUID(),
+  now = new Date(),
+): Ledger {
+  const current = normalizeLedger(state, now);
+  const from = Object.values(current.budgets).find(
+    (b) => b.id === fromBudgetId,
+  );
+  const to = Object.values(current.budgets).find((b) => b.id === toBudgetId);
+  const amountCents = cents(amount);
+  if (!from || !to || from === to || amountCents <= 0)
+    throw new Error("Choose different budgets and a positive amount.");
+  if (cents(from.balance) < amountCents)
+    throw new Error("Not enough recorded funds in the source budget.");
+  return normalizeLedger(
+    {
+      ...current,
+      transfers: [
+        ...(current.transfers ?? []),
+        {
+          id,
+          fromBudgetId,
+          toBudgetId,
+          amountCents,
+          date: todayIn(current.timeZone, now),
+        },
+      ],
+    },
+    now,
+  );
+}
+export function removeBudgetTransfer(state: Ledger, id: string) {
+  if (!state.transfers?.some((t) => t.id === id))
+    throw new Error("Transfer not found.");
+  return normalizeLedger({
+    ...state,
+    transfers: state.transfers.filter((t) => t.id !== id),
+  });
+}
+
+export function setBudgetMode(
+  state: Ledger,
+  key: string,
+  mode: "tracking" | "funded",
+) {
+  const b = state.budgets[key];
+  if (!b) throw new Error("Budget not found.");
+  if (
+    mode === "tracking" &&
+    (b.openingBalanceCents !== 0 ||
+      b.targetBalance !== undefined ||
+      state.transfers?.some(
+        (t) => t.fromBudgetId === b.id || t.toBudgetId === b.id,
+      ))
+  )
+    throw new Error(
+      "A budget with starting funds, a goal or transfers must stay funded.",
+    );
+  return normalizeLedger({
+    ...state,
+    budgets: { ...state.budgets, [key]: { ...b, mode } },
   });
 }

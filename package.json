@@ -18,7 +18,8 @@
     "smoke:auth": "node scripts/smoke-auth.cjs",
     "test:postgres": "node --import tsx --test tests/postgres.integration.ts",
     "bench:postgres": "node --import tsx tests/postgres-benchmark.ts",
-    "test:postgres:tls": "bash scripts/test-postgres-tls.sh"
+    "test:postgres:tls": "bash scripts/test-postgres-tls.sh",
+    "migrate:accounts": "node --import tsx scripts/migrate-accounts.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",

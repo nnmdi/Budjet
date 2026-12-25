@@ -78,7 +78,7 @@ parsing and reconciliation, not browser throughput, HTTP payload feasibility,
 or a full production database load. The existing ledger/body limits still
 apply.
 
-Next: introduce versioned schema migrations, verified source-account identity
+Phase 9 adds an additive schema migration and manual source accounts (see [accounts and allocations](PHASE_9_ACCOUNTS_AND_ALLOCATIONS.md)). Next: verified source-account identity
 and a separate immutable batch/row audit log with durable receipts; then
 implement authorized SQL rollups and running balances with independent reference
 calculations. The v2 metadata uses the existing import_key column, requiring no

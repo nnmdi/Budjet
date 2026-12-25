@@ -1,6 +1,7 @@
 export interface Budget {
   id?: string;
   openingBalanceCents?: number;
+  mode?: "tracking" | "funded";
   name: string;
   balance: number;
   created: string;
@@ -19,6 +20,7 @@ export interface Transaction {
   budgetId?: string;
   status?: "posted" | "scheduled";
   importKey?: string;
+  accountId?: string;
 }
 
 export interface ActivityLog {

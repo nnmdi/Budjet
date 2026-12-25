@@ -30,6 +30,7 @@ import { formatCurrency } from "../utils";
 interface Props {
   existingBudgets: string[];
   existingTransactions: Transaction[];
+  existingAccounts?: string[];
   onImportComplete: (
     transactions: Transaction[],
     report: ImportReport,
@@ -53,6 +54,7 @@ const money = (n: number) => formatCurrency(n / 100);
 export default function ImportTransactions({
   existingBudgets,
   existingTransactions,
+  existingAccounts,
   onImportComplete,
   onCancel,
 }: Props) {
@@ -82,8 +84,14 @@ export default function ImportTransactions({
   const [sourceAccount, setSourceAccount] = useState("");
   const [legacyAcknowledged, setLegacyAcknowledged] = useState(false);
   const sources = useMemo(
-    () => importedSources(existingTransactions),
-    [existingTransactions],
+    () =>
+      [
+        ...new Set([
+          ...(existingAccounts ?? []),
+          ...importedSources(existingTransactions).map((s) => s.account),
+        ]),
+      ].sort(),
+    [existingTransactions, existingAccounts],
   );
   const input = useRef<HTMLInputElement>(null);
   const readGeneration = useRef(0);
@@ -361,7 +369,7 @@ export default function ImportTransactions({
             </label>
             <datalist id="statement-sources">
               {sources.map((s) => (
-                <option key={s.account} value={s.account} />
+                <option key={s} value={s} />
               ))}
             </datalist>
             <p className="text-xs text-slate-600">
@@ -507,7 +515,7 @@ export default function ImportTransactions({
               )}
               {report.newBudgets.length > 0 && (
                 <p className="text-sm">
-                  New budgets with $0 opening balances:{" "}
+                  New tracking categories (no opening funds assumed):{" "}
                   {report.newBudgets.join(", ")}.
                 </p>
               )}

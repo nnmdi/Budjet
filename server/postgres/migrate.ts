@@ -27,6 +27,8 @@ export async function migrate(
     "budgets",
     "transactions",
     "bills",
+    "financial_accounts",
+    "budget_transfers",
   ];
   async function insert(table: string, row: Row) {
     if (!tables.includes(table)) throw new Error("Unknown table");
@@ -82,7 +84,13 @@ export async function migrate(
       const mapped = mapLedger(String(row.id), ledger, now);
       await add("ledgers", { ...metadata, time_zone: mapped.timeZone });
       await insertLedgerRows(pg, mapped);
-      for (const table of ["budgets", "transactions", "bills"] as const)
+      for (const table of [
+        "budgets",
+        "transactions",
+        "bills",
+        "financial_accounts",
+        "budget_transfers",
+      ] as const)
         counts[table] += mapped[table].length;
 
       // Check the reconstructed application snapshot as well as SQL aggregate balances.
@@ -111,7 +119,7 @@ export async function migrate(
         .map((k) => day.find((p) => p.type === k)!.value)
         .join("-");
       const result = await pg.query(
-        "SELECT b.id, b.opening_balance_cents + COALESCE(SUM(CASE WHEN t.type='profit' THEN t.amount_cents ELSE -t.amount_cents END),0) AS balance FROM budgets b LEFT JOIN transactions t ON t.ledger_id=b.ledger_id AND t.budget_id=b.id AND t.date <= $2::date WHERE b.ledger_id=$1 GROUP BY b.id,b.opening_balance_cents",
+        "SELECT b.id, b.opening_balance_cents + COALESCE(SUM(CASE WHEN t.type='profit' THEN t.amount_cents ELSE -t.amount_cents END),0) + COALESCE((SELECT SUM(CASE WHEN x.to_budget_id=b.id THEN x.amount_cents ELSE -x.amount_cents END) FROM budget_transfers x WHERE x.ledger_id=b.ledger_id AND (x.from_budget_id=b.id OR x.to_budget_id=b.id) AND x.date <= $2::date),0) AS balance FROM budgets b LEFT JOIN transactions t ON t.ledger_id=b.ledger_id AND t.budget_id=b.id AND t.date <= $2::date WHERE b.ledger_id=$1 GROUP BY b.ledger_id,b.id,b.opening_balance_cents",
         [row.id, date],
       );
       const expected = new Map(
@@ -129,7 +137,15 @@ export async function migrate(
       const result = await pg.query("SELECT count(*) AS n FROM " + table);
       if (Number(result.rows[0].n) !== counts[table])
         throw new Error("Row count mismatch: " + table);
-      if (!["budgets", "transactions", "bills"].includes(table)) {
+      if (
+        ![
+          "budgets",
+          "transactions",
+          "bills",
+          "financial_accounts",
+          "budget_transfers",
+        ].includes(table)
+      ) {
         const sourceCount = source
           .prepare("SELECT count(*) AS n FROM " + table)
           .get()!.n;

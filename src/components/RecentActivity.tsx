@@ -30,6 +30,7 @@ interface RecentActivityProps {
   ) => Promise<boolean>;
   onViewAll?: () => void;
   existingBudgetNames?: string[];
+  existingAccounts?: string[];
 }
 
 export default function RecentActivity({
@@ -39,6 +40,7 @@ export default function RecentActivity({
   onDeleteTransactions,
   onImportTransactions,
   existingBudgetNames,
+  existingAccounts,
   onViewAll,
 }: RecentActivityProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -208,6 +210,7 @@ export default function RecentActivity({
       <ImportTransactions
         existingBudgets={existingBudgetNames || []}
         existingTransactions={transactions}
+        existingAccounts={existingAccounts}
         onImportComplete={onImportTransactions}
         onCancel={() => setIsImporting(false)}
       />
@@ -392,7 +395,7 @@ export default function RecentActivity({
           }{" "}
           total logs
         </span>
-        <span>My Money Journal v2.4.1</span>
+        <span>Cash Diet</span>
       </div>
     </div>
   );

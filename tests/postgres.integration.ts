@@ -681,3 +681,99 @@ test("validated statement import reconciles with independent PostgreSQL counts a
     );
   });
 });
+
+test("accounts and allocation transfers survive PostgreSQL round trips and migration reruns", async () => {
+  const { setFinancialAccount, transferBudgetFunds, sourceAccountId } =
+    await import("../src/domain/ledger");
+  const migration = fs.readFileSync(
+    new URL(
+      "../server/postgres/migrations/001-accounts-allocations.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await withDatabase(async (pool, store) => {
+    const user = await account(store, "allocation@example.test");
+    const id = "personal:" + user.id;
+    let ledger = fixture();
+    ledger = setFinancialAccount(ledger, "Checking", 500);
+    ledger.transactions[0].accountId = sourceAccountId("Checking");
+    ledger = transferBudgetFunds(ledger, "rent", "food", 100, "allocation-id");
+    const written = await store.write(id, user.id, ledger, 1);
+    assert.deepEqual((await store.read(id, user.id)).ledger, written.ledger);
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT COUNT(*)::int n FROM budget_transfers WHERE ledger_id=$1",
+          [id],
+        )
+      ).rows[0].n,
+      1,
+    );
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT account_id FROM transactions WHERE ledger_id=$1 AND id='t0'",
+          [id],
+        )
+      ).rows[0].account_id,
+      sourceAccountId("Checking"),
+    );
+    await pool.query(migration);
+    await pool.query(migration);
+    assert.equal(await store.ready(), true);
+    assert.deepEqual((await store.read(id, user.id)).ledger, written.ledger);
+  });
+});
+
+test("additive migration preserves a populated pre-accounts schema and backfills tagged source links", async () => {
+  const migration = fs.readFileSync(
+    new URL(
+      "../server/postgres/migrations/001-accounts-allocations.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const { encodeStatementLineage } =
+    await import("../src/domain/import-lineage");
+  await withDatabase(async (pool, store) => {
+    const user = await account(store, "legacy-source@example.test");
+    const id = "personal:" + user.id;
+    const ledger = fixture();
+    ledger.transactions[0].importKey = encodeStatementLineage({
+      account: "Checking",
+      batch: "legacy",
+      record: 2,
+      fingerprint: "legacy-row",
+    });
+    ledger.budgets.Food.openingBalanceCents = 0;
+    for (const b of Object.values(ledger.budgets)) delete b.mode;
+    ledger.transactions[2].importKey = encodeStatementLineage({
+      account: "Checking",
+      batch: "legacy",
+      record: 3,
+      fingerprint: "future-row",
+    });
+    // Simulate the old relational schema with existing saved records.
+    await store.write(id, user.id, normalizeLedger(ledger), 1);
+    const before = await store.read(id, user.id);
+    await pool.query(
+      "ALTER TABLE transactions DROP COLUMN account_id; ALTER TABLE budgets DROP COLUMN mode; DROP TABLE budget_transfers; DROP TABLE financial_accounts;",
+    );
+    assert.equal(await store.ready(), false);
+    await pool.query(migration);
+    await pool.query(migration);
+    assert.equal(await store.ready(), true);
+    const after = await store.read(id, user.id);
+    assert.deepEqual(after, before);
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT account_id FROM transactions WHERE ledger_id=$1 AND id='t0'",
+          [id],
+        )
+      ).rows[0].account_id,
+      "statement:checking",
+    );
+  });
+});

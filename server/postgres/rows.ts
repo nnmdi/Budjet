@@ -3,11 +3,32 @@ import type { LedgerClient } from "./ledger-store";
 import type { mapLedger } from "./migration-plan";
 
 type MappedLedger = ReturnType<typeof mapLedger>;
-type Table = "budgets" | "transactions" | "bills";
+type Table =
+  | "budgets"
+  | "transactions"
+  | "bills"
+  | "financial_accounts"
+  | "budget_transfers";
 type Row = MappedLedger[Table][number];
 
 // Fixed identifiers and SQL types, never derived from external input.
 const definitions = {
+  financial_accounts: {
+    ledger_id: "text",
+    id: "text",
+    nickname: "text",
+    opening_balance_cents: "bigint",
+    position: "integer",
+  },
+  budget_transfers: {
+    ledger_id: "text",
+    id: "text",
+    from_budget_id: "text",
+    to_budget_id: "text",
+    amount_cents: "bigint",
+    date: "date",
+    position: "integer",
+  },
   budgets: {
     ledger_id: "text",
     id: "text",
@@ -15,6 +36,7 @@ const definitions = {
     created: "date",
     opening_balance_cents: "bigint",
     target_balance_cents: "bigint",
+    mode: "text",
     position: "integer",
   },
   transactions: {
@@ -27,6 +49,7 @@ const definitions = {
     description: "text",
     recurrence: "text",
     import_key: "text",
+    account_id: "text",
     position: "integer",
   },
   bills: {
@@ -114,6 +137,18 @@ export async function syncLedgerRows(
 
   // Remove omitted children first to free their positions. Retained children
   // stay in place unless their contents or ordering change.
+  await deleteMissing(
+    client,
+    "budget_transfers",
+    ledgerId,
+    mapped.budget_transfers,
+  );
+  await insertRows(
+    client,
+    "financial_accounts",
+    mapped.financial_accounts,
+    true,
+  );
   await deleteMissing(client, "transactions", ledgerId, mapped.transactions);
   await deleteMissing(client, "bills", ledgerId, mapped.bills);
 
@@ -151,13 +186,26 @@ export async function syncLedgerRows(
     await insertRows(client, table, rows, true);
   }
 
+  await insertRows(client, "budget_transfers", mapped.budget_transfers, true);
   await deleteMissing(client, "budgets", ledgerId, mapped.budgets);
+  await deleteMissing(
+    client,
+    "financial_accounts",
+    ledgerId,
+    mapped.financial_accounts,
+  );
 }
 
 export async function insertLedgerRows(
   client: LedgerClient,
   mapped: MappedLedger,
 ) {
-  for (const table of ["budgets", "transactions", "bills"] as const)
+  for (const table of [
+    "financial_accounts",
+    "budgets",
+    "transactions",
+    "bills",
+    "budget_transfers",
+  ] as const)
     await insertRows(client, table, mapped[table]);
 }

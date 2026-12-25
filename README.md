@@ -39,9 +39,10 @@ SQLite remains the default. PostgreSQL is available only for local development a
 
 1. For a new empty database, run `server/postgres/schema.sql` once. For an existing Cash Diet development database, review `server/postgres/hardening.sql` and back up before applying it; do not rerun the full schema.
 2. Copy `.env.example` to `.env` if needed (do not overwrite an existing file). Set `DB_DRIVER=postgres`, `DATABASE_URL` to your project's session-pooler PostgreSQL URI, and `DATABASE_CA_FILE` to the downloaded database CA certificate. The default path is `certs/prod-ca-2021.crt`. Keep secrets and certificates local; they are not included in the ZIP or repo.
-3. Run `NODE_ENV=development npm run dev` and open `http://localhost:3000`. A local file outbox stores development verification and reset messages in `data/mail/` rather than sending real mail.
-4. For temporary fake-account testing only, use `NODE_ENV=development DB_DRIVER=postgres LOCAL_SKIP_EMAIL_VERIFICATION=true npm run dev`. The server binds to loopback; leave this flag false otherwise.
-5. For automated PostgreSQL tests, use a disposable **local** PostgreSQL server, not Supabase: see [architecture review](docs/ARCHITECTURE_REVIEW.md). Never use real banking data in this test suite.
+3. For an existing development schema, back up and apply the [accounts and allocations migration](docs/PHASE_9_ACCOUNTS_AND_ALLOCATIONS.md) before starting. Run `NODE_ENV=development DB_DRIVER=postgres npm run migrate:accounts -- --apply`.
+4. Run `NODE_ENV=development npm run dev` and open `http://localhost:3000`. A local file outbox stores development verification and reset messages in `data/mail/` rather than sending real mail.
+5. For temporary fake-account testing only, use `NODE_ENV=development DB_DRIVER=postgres LOCAL_SKIP_EMAIL_VERIFICATION=true npm run dev`. The server binds to loopback; leave this flag false otherwise.
+6. For automated PostgreSQL tests, use a disposable **local** PostgreSQL server, not Supabase: see [architecture review](docs/ARCHITECTURE_REVIEW.md). Never use real banking data in this test suite.
 
 ### Phase 5 validation
 

@@ -30,21 +30,43 @@ export async function readLedger(
   );
   if (!access.rowCount) return null;
   const { rows: budgets } = await client.query(
-    "SELECT id,name,opening_balance_cents,target_balance_cents,to_char(created,'YYYY-MM-DD') AS created FROM budgets WHERE ledger_id=$1 ORDER BY position",
+    "SELECT id,name,opening_balance_cents,target_balance_cents,mode,to_char(created,'YYYY-MM-DD') AS created FROM budgets WHERE ledger_id=$1 ORDER BY position",
     [id],
   );
   const { rows: transactions } = await client.query(
-    "SELECT id,budget_id,type,amount_cents,description,recurrence,import_key,to_char(date,'YYYY-MM-DD') AS date FROM transactions WHERE ledger_id=$1 ORDER BY position",
+    "SELECT id,budget_id,type,amount_cents,description,recurrence,import_key,account_id,to_char(date,'YYYY-MM-DD') AS date FROM transactions WHERE ledger_id=$1 ORDER BY position",
     [id],
   );
   const { rows: bills } = await client.query(
     "SELECT id,budget_id,name,amount_cents,frequency,type,icon,to_char(due_date,'YYYY-MM-DD') AS due_date,to_char(anchor_date,'YYYY-MM-DD') AS anchor_date FROM bills WHERE ledger_id=$1 ORDER BY position",
     [id],
   );
+  const { rows: accounts } = await client.query(
+    "SELECT id,nickname,opening_balance_cents FROM financial_accounts WHERE ledger_id=$1 ORDER BY position,id",
+    [id],
+  );
+  const { rows: transfers } = await client.query(
+    "SELECT id,from_budget_id,to_budget_id,amount_cents,to_char(date,'YYYY-MM-DD') AS date FROM budget_transfers WHERE ledger_id=$1 ORDER BY position,id",
+    [id],
+  );
   const names = new Map(budgets.map((b) => [b.id, b.name]));
   const ledger: Ledger = {
     schemaVersion: 1,
     timeZone: head.time_zone,
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      nickname: a.nickname,
+      ...(a.opening_balance_cents === null
+        ? {}
+        : { openingBalanceCents: Number(a.opening_balance_cents) }),
+    })),
+    transfers: transfers.map((t) => ({
+      id: t.id,
+      fromBudgetId: t.from_budget_id,
+      toBudgetId: t.to_budget_id,
+      amountCents: Number(t.amount_cents),
+      date: t.date,
+    })),
     budgets: Object.fromEntries(
       budgets.map((b) => [
         b.name,
@@ -54,6 +76,7 @@ export async function readLedger(
           created: b.created,
           openingBalanceCents: Number(b.opening_balance_cents),
           balance: Number(b.opening_balance_cents) / 100,
+          ...(b.mode === null ? {} : { mode: b.mode }),
           ...(b.target_balance_cents === null
             ? {}
             : { targetBalance: Number(b.target_balance_cents) / 100 }),
@@ -70,6 +93,7 @@ export async function readLedger(
       description: t.description,
       recurrence: t.recurrence,
       ...(t.import_key === null ? {} : { importKey: t.import_key }),
+      ...(t.account_id === null ? {} : { accountId: t.account_id }),
     })),
     bills: bills.map((b) => ({
       id: b.id,

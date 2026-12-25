@@ -69,14 +69,14 @@ export function spendingStatus(
         title,
         message,
       });
-    if (balance < 0)
+    if (b.mode !== "tracking" && balance < 0)
       add(
         "negative",
         "critical",
         "Budget balance below zero",
         `${b.name} is ${money(-balance)} below zero. Review expenses or add funds to this budget.`,
       );
-    else if (reserve > 0 && balance < reserve)
+    else if (b.mode !== "tracking" && reserve > 0 && balance < reserve)
       add(
         "reserve",
         "warning",

@@ -4,6 +4,7 @@ import {
   X,
   LayoutDashboard,
   Wallet,
+  Landmark,
   History,
   Calculator,
   Settings,
@@ -103,6 +104,7 @@ export default function Sidebar({
   const menuItems = [
     { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "budgets", label: "Budgets", icon: Wallet },
+    { id: "accounts", label: "Accounts", icon: Landmark },
     { id: "transactions", label: "Transactions", icon: History },
     { id: "projections", label: "Forecasts", icon: TrendingUp },
     { id: "assistant", label: "AI Assistant", icon: Sparkles },

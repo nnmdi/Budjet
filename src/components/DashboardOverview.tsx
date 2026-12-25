@@ -52,7 +52,9 @@ export default function DashboardOverview({
             <span className="hero-currency">USD</span>
           </div>
           <h3 className="hero-amount">{formatCurrency(balance)}</h3>
-          <p className="hero-note">Posted funds across all budgets</p>
+          <p className="hero-note">
+            Recorded funds across budgets · not a verified bank balance
+          </p>
           <div className="hero-footer">
             <div>
               <span className="hero-footer-label">Active budgets</span>

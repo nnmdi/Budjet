@@ -620,6 +620,8 @@ export class PostgresStore {
       "budgets",
       "transactions",
       "bills",
+      "financial_accounts",
+      "budget_transfers",
     ];
     const { rows } = await this.pool.query(
       `SELECT c.relname AS tablename, c.relrowsecurity AS rowsecurity,

@@ -100,19 +100,23 @@ export default function ActiveBudgets({
             ? Math.round(Math.min(100, Math.max(0, (bg.balance / goal) * 100)))
             : 0;
           const status =
-            bg.balance < 0
-              ? "Negative balance"
-              : goal && bg.balance >= goal
-                ? "Goal reached"
-                : bg.balance === 0
-                  ? "No funds"
-                  : "Available";
+            bg.mode === "tracking"
+              ? "Tracking category"
+              : bg.balance < 0
+                ? "Negative balance"
+                : goal && bg.balance >= goal
+                  ? "Goal reached"
+                  : bg.balance === 0
+                    ? "No funds"
+                    : "Available";
           const statusColor =
-            bg.balance < 0
-              ? "bg-red-50 text-red-700"
-              : bg.balance === 0
-                ? "bg-slate-100 text-slate-600"
-                : "bg-brand-50 text-brand-700";
+            bg.mode === "tracking"
+              ? "bg-slate-100 text-slate-600"
+              : bg.balance < 0
+                ? "bg-red-50 text-red-700"
+                : bg.balance === 0
+                  ? "bg-slate-100 text-slate-600"
+                  : "bg-brand-50 text-brand-700";
           if (layout === "overview")
             return (
               <article
@@ -134,12 +138,12 @@ export default function ActiveBudgets({
                 </div>
                 <div className="budget-row-balance">
                   <p
-                    className={`font-semibold font-mono text-lg tracking-tight break-words ${bg.balance < 0 ? "text-red-700" : ""}`}
+                    className={`font-semibold font-mono text-lg tracking-tight break-words ${bg.mode !== "tracking" && bg.balance < 0 ? "text-red-700" : ""}`}
                   >
                     {formatCurrency(bg.balance)}
                   </p>
                   <p
-                    className={`text-xs ${bg.balance < 0 ? "text-red-700" : "text-slate-600"}`}
+                    className={`text-xs ${bg.mode !== "tracking" && bg.balance < 0 ? "text-red-700" : "text-slate-600"}`}
                   >
                     {status}
                   </p>
@@ -190,10 +194,12 @@ export default function ActiveBudgets({
                     {bg.name}
                   </h4>
                   <p className="text-xs text-slate-600 mt-1">
-                    Available balance
+                    {bg.mode === "tracking"
+                      ? "Recorded net activity"
+                      : "Available balance"}
                   </p>
                   <p
-                    className={`text-2xl font-bold font-mono tracking-tight mt-1 break-words ${bg.balance < 0 ? "text-red-700" : "text-slate-900"}`}
+                    className={`text-2xl font-bold font-mono tracking-tight mt-1 break-words ${bg.mode !== "tracking" && bg.balance < 0 ? "text-red-700" : "text-slate-900"}`}
                   >
                     {formatCurrency(bg.balance)}
                   </p>
