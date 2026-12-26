@@ -13,13 +13,19 @@ export default function OverspendingAlerts({
   ledger,
   scope,
   onReview,
+  onOpenSettings,
+  defaultSettingsOpen = false,
 }: {
   ledger: Ledger;
   scope: string;
   onReview: (budget: string) => void;
+  // Overview uses a compact summary and links to the full Budgets panel.
+  onOpenSettings?: () => void;
+  defaultSettingsOpen?: boolean;
 }) {
   const { prefs, save: savePreferences } = useSpendingPreferences(scope);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState(defaultSettingsOpen);
+  const compact = Boolean(onOpenSettings);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -65,13 +71,13 @@ export default function OverspendingAlerts({
         </div>
         <button
           type="button"
-          aria-expanded={settings}
-          aria-controls="spending-settings"
-          onClick={() => setSettings(!settings)}
+          aria-expanded={compact ? undefined : settings}
+          aria-controls={!compact && settings ? "spending-settings" : undefined}
+          onClick={onOpenSettings ?? (() => setSettings(!settings))}
           className="flex items-center gap-2 text-xs text-slate-900 border border-slate-200 rounded-xl px-3 py-2 hover:bg-slate-100"
         >
           <SlidersHorizontal className="w-4 h-4" />
-          {settings ? "Close settings" : "Set limits"}
+          {!compact && settings ? "Close settings" : "Set limits"}
         </button>
       </div>
       <div
@@ -81,12 +87,12 @@ export default function OverspendingAlerts({
         className="text-sm text-slate-900"
       >
         {alerts.length
-          ? `${alerts.length} spending alert${alerts.length === 1 ? "" : "s"} need attention.`
+          ? `${alerts.length} spending alert${alerts.length === 1 ? " needs" : "s need"} attention.`
           : configured
             ? "No unacknowledged alerts for your configured limits."
             : "Set a monthly limit to get an early warning before spending too much."}
       </div>
-      {configured > 0 && (
+      {!compact && configured > 0 && (
         <div className="guard-meter-list">
           {states
             .filter((s) => s.limit > 0)
@@ -101,7 +107,7 @@ export default function OverspendingAlerts({
             ))}
         </div>
       )}
-      {alerts.length > 0 && (
+      {!compact && alerts.length > 0 && (
         <div className="space-y-3">
           {alerts.map((a) => (
             <article
@@ -138,7 +144,7 @@ export default function OverspendingAlerts({
           ))}
         </div>
       )}
-      {settings && (
+      {!compact && settings && (
         <div
           id="spending-settings"
           className="border-t border-slate-200 pt-4 space-y-4"

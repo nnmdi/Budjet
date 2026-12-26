@@ -81,7 +81,14 @@ test("dashboard totals use posted monthly income and spending, with real navigat
   assert.ok(metrics.getByText("$115.00"));
   assert.ok(metrics.getByText("$40.00"));
   assert.ok(metrics.getByText("$25.00"));
-  fireEvent.click(view.getByRole("button", { name: "Set limits" }));
+  const summary = view.getByRole("region", { name: "Spending Guard" });
+  assert.equal(within(summary).queryByRole("progressbar"), null);
+  fireEvent.click(within(summary).getByRole("button", { name: "Set limits" }));
+  assert.equal(
+    view.container.querySelector("#nav-budgets")?.getAttribute("aria-current"),
+    "page",
+  );
+  assert.ok(view.getByRole("button", { name: "Close settings" }));
   fireEvent.change(view.getByLabelText("Monthly spending limit ($)"), {
     target: { value: "50" },
   });
@@ -97,15 +104,49 @@ test("dashboard totals use posted monthly income and spending, with real navigat
       .getAttribute("aria-valuenow"),
     "50",
   );
+  // The Overview card remains compact, but its budget meters still reflect saved limits.
+  fireEvent.click(view.getByRole("button", { name: "Overview" }));
+  const compact = view.getByRole("region", { name: "Spending Guard" });
+  assert.equal(within(compact).queryByRole("progressbar"), null);
+  assert.equal(
+    within(compact).queryByLabelText("Monthly spending limit ($)"),
+    null,
+  );
+  assert.ok(
+    within(compact).getByText("1 of 1 budgets have monthly spending limits"),
+  );
+  assert.equal(
+    view.container
+      .querySelector("#active-budgets-section [role=progressbar]")
+      ?.getAttribute("aria-valuenow"),
+    "50",
+  );
   fireEvent.click(view.getByRole("button", { name: "View All" }));
   assert.equal(
     view.container.querySelector("#nav-budgets")?.getAttribute("aria-current"),
     "page",
   );
-  fireEvent.click(view.getByRole("button", { name: "Settings" }));
+  assert.ok(view.getByRole("region", { name: "Spending Guard" }));
+  // No global Spending Guard panel distracts from other workspace tasks.
+  for (const tab of [
+    "Accounts",
+    "Transactions",
+    "Forecasts",
+    "Calculator",
+    "AI Assistant",
+    "Settings",
+  ]) {
+    fireEvent.click(view.getByRole("button", { name: tab }));
+    assert.equal(
+      view.queryByRole("region", { name: "Spending Guard" }),
+      null,
+      tab,
+    );
+  }
   assert.ok(view.getByRole("heading", { name: "Workspace settings" }));
   fireEvent.click(view.getByRole("button", { name: "Add Transaction" }));
   assert.ok(view.getByRole("button", { name: "Confirm Transaction" }));
+  assert.ok(view.getByRole("region", { name: "Spending Guard" }));
 });
 
 test("budget cards show actual negative balance and don't invent trends for empty or scheduled history", () => {

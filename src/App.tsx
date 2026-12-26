@@ -75,6 +75,12 @@ export default function App() {
   const [authReady, setAuthReady] = useState(!apiAvailable);
   const [isGuestMode, setIsGuestMode] = useState(false);
   const [currentTab, setCurrentTab] = useState("dashboard");
+  const [openSpendingSettings, setOpenSpendingSettings] = useState(false);
+  useEffect(() => {
+    // The request is only for the initial mount after leaving Overview.
+    if (currentTab !== "dashboard" && openSpendingSettings)
+      setOpenSpendingSettings(false);
+  }, [currentTab, openSpendingSettings]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeBudgetFilter, setActiveBudgetFilter] = useState<string | null>(
     null,
@@ -466,7 +472,7 @@ export default function App() {
         actionLabel: `Manage ${thinBudget.name}`,
         onClick: () => {
           setActiveBudgetFilter(thinBudget.name);
-          setCurrentTab("detailed");
+          setCurrentTab("budgets");
         },
       };
     }
@@ -512,7 +518,7 @@ export default function App() {
       actionLabel: `Focus on ${topBudget.name}`,
       onClick: () => {
         setActiveBudgetFilter(topBudget.name);
-        setCurrentTab("detailed");
+        setCurrentTab("budgets");
       },
     };
   }, [budgets, transactions]);
@@ -771,21 +777,18 @@ export default function App() {
           </div>
         </header>
 
-        {currentTab !== "assistant" &&
-          (currentTab !== "dashboard" || activeBudgetFilter) && (
-            <OverspendingAlerts
-              key={JSON.stringify([userEmail || "guest", roomId || "personal"])}
-              scope={JSON.stringify([
-                userEmail || "guest",
-                roomId || "personal",
-              ])}
-              ledger={workspace.ledger}
-              onReview={(name) => {
-                setCurrentTab("budgets");
-                setActiveBudgetFilter(name);
-              }}
-            />
-          )}
+        {currentTab === "budgets" && (
+          <OverspendingAlerts
+            key={spendingScope}
+            scope={spendingScope}
+            ledger={workspace.ledger}
+            defaultSettingsOpen={openSpendingSettings}
+            onReview={(name) => {
+              setCurrentTab("budgets");
+              setActiveBudgetFilter(name);
+            }}
+          />
+        )}
         {/* Session-scoped assistant stays mounted between tabs. A change of
             account or workspace discards the entire private conversation. */}
         <div
@@ -1516,15 +1519,14 @@ export default function App() {
                     }}
                   />
                   <OverspendingAlerts
-                    key={JSON.stringify([
-                      userEmail || "guest",
-                      roomId || "personal",
-                    ])}
-                    scope={JSON.stringify([
-                      userEmail || "guest",
-                      roomId || "personal",
-                    ])}
+                    key={spendingScope}
+                    scope={spendingScope}
                     ledger={workspace.ledger}
+                    onOpenSettings={() => {
+                      setOpenSpendingSettings(true);
+                      setActiveBudgetFilter(null);
+                      setCurrentTab("budgets");
+                    }}
                     onReview={(name) => {
                       setCurrentTab("budgets");
                       setActiveBudgetFilter(name);

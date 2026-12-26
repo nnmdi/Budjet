@@ -49,6 +49,7 @@ test("saving limits, acknowledging, escalation and reviewing a budget work throu
     view.getByRole("button", { name: "Save Food limits" }).closest("form")!,
   );
   assert.ok(view.getByText(/Approaching your monthly limit/));
+  assert.ok(view.getByText("1 spending alert needs attention."));
   fireEvent.click(view.getByRole("button", { name: "Review Food" }));
   assert.equal(reviewed, "Food");
   fireEvent.click(view.getByRole("button", { name: "Acknowledge" }));
@@ -90,4 +91,57 @@ test("saving limits, acknowledging, escalation and reviewing a budget work throu
     />,
   );
   assert.equal(other.queryByText(/Monthly limit exceeded/), null);
+});
+
+test("Overview summarizes alerts without duplicating meters or settings and links to Budgets", () => {
+  let ledger = createBudget(emptyLedger(), "Food", 1000, "food");
+  ledger = createBudget(ledger, "Travel", 1000, "travel");
+  const date = todayIn(ledger.timeZone);
+  ledger = addTransactions(ledger, [
+    {
+      id: "food-1",
+      budget: "Food",
+      type: "expense",
+      amount: 120,
+      date,
+      description: "Food",
+      recurrence: "one-time",
+    },
+    {
+      id: "travel-1",
+      budget: "Travel",
+      type: "expense",
+      amount: 90,
+      date,
+      description: "Travel",
+      recurrence: "one-time",
+    },
+  ]);
+  browser.localStorage.setItem(
+    "cashdiet:spending-alerts:v1:profile-a",
+    JSON.stringify({
+      rules: {
+        food: { limit: 100, reserve: 0 },
+        travel: { limit: 100, reserve: 0 },
+      },
+      acknowledged: [],
+    }),
+  );
+  let opened = 0;
+  const view = render(
+    <OverspendingAlerts
+      ledger={ledger}
+      scope="profile-a"
+      onReview={() => {}}
+      onOpenSettings={() => {
+        opened++;
+      }}
+    />,
+  );
+  assert.ok(view.getByText("2 spending alerts need attention."));
+  assert.equal(view.queryByRole("progressbar"), null);
+  assert.equal(view.queryByRole("button", { name: "Acknowledge" }), null);
+  assert.equal(view.queryByLabelText("Monthly spending limit ($)"), null);
+  fireEvent.click(view.getByRole("button", { name: "Set limits" }));
+  assert.equal(opened, 1);
 });
