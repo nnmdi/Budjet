@@ -34,6 +34,10 @@ Consent and the read-only data flow are unchanged.
     or "use" followed by the exact existing budget name in quotes.
   - Revise the amount with "$200 instead", or the end date with "by YYYY-MM-DD".
 - Compare saving $150 vs $200 weekly starting today by YYYY-MM-DD, new savings.
+- Compare saving $100 versus $200 every two weeks for three months, starting from $0.
+  - Confirm the first contribution date when asked ("starting today" or a date).
+  - Follow up with "What if I increase the $200 to $250?" or
+    "What if I extend that to six months?" without repeating the scenario.
 - What if I spend $100 from "Food" by YYYY-MM-DD?
 - If I receive $200 monthly starting YYYY-MM-DD by YYYY-MM-DD?
 - What spending habits should I improve?
@@ -44,7 +48,13 @@ Dollar amounts can have up to two decimal places. Frequencies: once, daily,
 weekly, biweekly (every 14 days), monthly, yearly. An unspecified payday
 frequency and first occurrence require clarification. Twice-monthly dates,
 percentage scenarios, mixed actions, interest, tax, lending and investment
-returns are not modeled. The horizon is at most 730 days. A month without a
+returns are not modeled. The horizon is at most 730 days. An opening balance
+introduced by "starting from", "starting with", or "starting at" is not
+counted as another contribution option. Positive whole-number durations such
+as "for three months" or "over 12 weeks" begin at the first contribution;
+"in three months" instead counts from the current workspace day. A duration
+revision replaces the previous horizon, while retaining the other assumptions.
+A month without a
 day means its first day (next occurrence if year omitted); "end of August"
 means its last day. Dates are inclusive. Recurring month-end dates clamp to
 the calendar without drifting. The engine asks for explicit dates when it

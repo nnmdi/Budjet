@@ -619,6 +619,48 @@ test("real HTTP assistant conversation preserves comparison memory, verified amo
       );
       assert.equal(r.interpretation, undefined);
       assert.equal(modelInputs.length, 2);
+      // Regression for the complete question that failed in the live Luna UI.
+      // No real model calls; the API must calculate authoritative exact cents
+      // itself and hand those numbers to the optional interpretation layer.
+      history.length = 0;
+      modelInputs.length = 0;
+      r = await send(
+        "Compare saving $100 versus $200 every two weeks for three months, starting from $0.",
+      );
+      assert.equal(r.scenarioKind, "clarification");
+      assert.equal(r.dateChoice.kind, "start");
+      assert.equal(modelInputs.length, 0);
+      r = await send("100 vs 200");
+      assert.equal(r.dateChoice.kind, "start");
+      assert.equal(modelInputs.length, 0);
+      r = await send("starting today");
+      assert.equal(r.scenarioKind, "projection");
+      assert.equal(r.projection.openingCents, 0);
+      assert.equal(r.projection.occurrences, 7);
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [70000, 140000],
+      );
+      assert.match(modelInputs[0], /\$1,400\.00/);
+      r = await send("What if I increase the $200 to $250?");
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [70000, 175000],
+      );
+      assert.match(modelInputs[1], /\$1,750\.00/);
+      r = await send("What if I extend that to six months?");
+      assert.equal(r.scenarioKind, "projection");
+      const days =
+        (Date.parse(r.projection.through) -
+          Date.parse(r.projection.firstOccurrence)) /
+        86400000;
+      const occurrences = Math.floor(days / 14) + 1;
+      assert.equal(r.projection.occurrences, occurrences);
+      assert.deepEqual(
+        r.projection.alternatives.map((a: any) => a.projectedCents),
+        [10000 * occurrences, 25000 * occurrences],
+      );
+      assert.equal(modelInputs.length, 3);
       assert.deepEqual(s.read(key, a.id), before);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

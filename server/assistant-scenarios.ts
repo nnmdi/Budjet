@@ -13,12 +13,15 @@ import { formatLedgerDate } from "../src/utils";
 type Action = "save" | "income" | "expense";
 type Frequency =
   "once" | "Daily" | "Weekly" | "Bi-weekly" | "Monthly" | "Yearly" | "paycheck";
+type Duration = { count: number; unit: "day" | "week" | "month" | "year" };
 type Scenario = {
   action: Action;
   amounts: number[];
   frequency?: Frequency;
   start?: string;
   end?: string;
+  // "For N months" is measured from the first occurrence, not today.
+  duration?: Duration;
   scope?: string;
   startingCents?: number;
   problem?: string;
@@ -100,6 +103,55 @@ function addMonths(date: string, n: number) {
   d.setUTCDate(Math.min(day, last));
   return d.toISOString().slice(0, 10);
 }
+const durationWords = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+const durationCount = "(?:[0-9]+|" + durationWords.join("|") + "|a|an)";
+const durationPattern = "(" + durationCount + ")\\s+(day|week|month|year)s?";
+const durationClause = new RegExp(
+  "\\b(in|for|over)\\s+" + durationPattern + "\\b",
+  "g",
+);
+const durationReply = new RegExp(
+  "^(?:in|for|over)\\s+" + durationPattern + "[.!?]?$",
+);
+function parseDuration(count: string, unit: string): Duration {
+  const n =
+    count === "a" || count === "an"
+      ? 1
+      : /^\d+$/.test(count)
+        ? Number(count)
+        : durationWords.indexOf(count);
+  if (!Number.isSafeInteger(n) || n < 1 || n > maxDays)
+    throw new Error("Choose a positive time period within two years.");
+  const maxCount = {
+    day: maxDays,
+    week: Math.floor(maxDays / 7),
+    month: 24,
+    year: 2,
+  }[unit];
+  if (!maxCount || n > maxCount)
+    throw new Error("Choose a horizon within two years.");
+  return { count: n, unit: unit as Duration["unit"] };
+}
+function durationEnd(from: string, duration: Duration): string {
+  const { count, unit } = duration;
+  return unit === "month" || unit === "year"
+    ? addMonths(from, count * (unit === "year" ? 12 : 1))
+    : addDays(from, count * (unit === "week" ? 7 : 1));
+}
 function parseDate(raw: string, day: string): string {
   const s = raw.trim().toLowerCase();
   if (s === "today") return day;
@@ -156,7 +208,7 @@ function amountsOf(q: string) {
     const n = m[0]
       .replace(/^\$\s*/, "")
       .replace(/\s+dollars?$/i, "")
-      .replace(/\.$/, "");
+      .replace(/[.,]$/, "");
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(n))
       throw new Error("Use a dollar amount with at most two decimal places.");
     return cents(Number(n.replaceAll(",", "")));
@@ -219,6 +271,14 @@ const endDateEdit = new RegExp(
     "(?:(?:extend|shorten|move|change|adjust|update)\\s+(?:(?:it|that|(?:the |my )?(?:deadline|end date|goal date|projection|horizon))\\s+)?(?:to|until|through)\\s+|(?:end|finish)\\s+(?:in |on )?)(" +
     datePattern +
     ")" +
+    editTail,
+);
+
+const durationEdit = new RegExp(
+  "^" +
+    editPrefix +
+    "(?:extend|shorten|change|adjust|update|make)\\s+(?:(?:it|that|(?:the |my )?(?:duration|horizon|projection|time period))\\s+)?(?:to\\s+|for\\s+)?" +
+    durationPattern +
     editTail,
 );
 
@@ -325,10 +385,26 @@ function build(
   const q = qRaw.toLowerCase().trim();
   const amountRevision = editAmount(q, prior);
   if (amountRevision) return amountRevision;
+  const durationRevision = prior && !prior.problem && q.match(durationEdit);
+  if (durationRevision) {
+    try {
+      return {
+        ...prior!,
+        end: undefined,
+        duration: parseDuration(durationRevision[1], durationRevision[2]),
+      };
+    } catch (e) {
+      return { ...prior!, problem: (e as Error).message };
+    }
+  }
   const endRevision = prior && !prior.problem && q.match(endDateEdit);
   if (endRevision) {
     try {
-      return { ...prior!, end: parseDate(endRevision[1], day) };
+      return {
+        ...prior!,
+        end: parseDate(endRevision[1], day),
+        duration: undefined,
+      };
     } catch (e) {
       return { ...prior!, problem: (e as Error).message };
     }
@@ -386,7 +462,8 @@ function build(
     (Object.keys(ledger.budgets).some(
       (n) => n.toLowerCase() === q.replace(/^["“]|["”]$/g, ""),
     ) ||
-      /^(?:what (?:about|if)|and\b|instead\b|actually\b|make it\b|change\b|\$|\d+ dollars?|bi[- ]?weekly\b|weekly\b|monthly\b|daily\b|yearly\b|once\b|every\b|starting\b|start\b|next pay(?:day|check)\b|my next pay(?:day|check)\b|i (?:get paid|am paid)\b|by\b|until\b|in \d|from\b|use\b|zero\b|new savings\b|today\b|tomorrow\b|\d{4}-\d{2}-\d{2}\b)/.test(
+      durationReply.test(q) ||
+      /^(?:what (?:about|if)|and\b|instead\b|actually\b|make it\b|change\b|\$|\d+ dollars?|bi[- ]?weekly\b|weekly\b|monthly\b|daily\b|yearly\b|once\b|every\b|starting\b|start\b|next pay(?:day|check)\b|my next pay(?:day|check)\b|i (?:get paid|am paid)\b|by\b|until\b|(?:in|for|over)\s+\d|from\b|use\b|zero\b|new savings\b|today\b|tomorrow\b|\d{4}-\d{2}-\d{2}\b)/.test(
         q,
       )),
   );
@@ -438,7 +515,7 @@ function build(
     )
       throw new Error("Please ask about one action at a time.");
     const starting = q.match(
-      /\b(?:starting with|start with|initial balance of)\s*(\$\s*\d[\d,.]*|\d[\d,.]*\s+dollars?)/,
+      /\b(?:start(?:ing)? (?:with|from|at)|(?:initial|opening|starting) balance (?:of|is))\s*(\$\s*\d[\d,.]*|\d[\d,.]*\s+dollars?)/,
     );
     let recognized = Boolean(starting);
     if (starting) {
@@ -451,10 +528,19 @@ function build(
     }
     let rest = starting ? q.replace(starting[0], "") : q;
     if (
-      /\b(?:start(?:ing)? from (?:zero|scratch)|new savings|zero balance)\b|^zero[.!]?$/.test(
-        q,
+      starting &&
+      /\b(?:start(?:ing)? (?:with|from|at)|(?:initial|opening|starting) balance (?:of|is))\s*(?:\$|\d|zero|scratch)/.test(
+        rest,
       )
-    ) {
+    )
+      throw new Error("Choose just one starting balance.");
+    const zeroStart =
+      /\b(?:start(?:ing)? from (?:zero|scratch)|zero balance)\b|^zero[.!]?$/.test(
+        rest,
+      );
+    if (zeroStart && starting && s.startingCents !== 0)
+      throw new Error("Choose just one starting balance.");
+    if (zeroStart || (!starting && /\bnew savings\b/.test(rest))) {
       if (s.action !== "save")
         throw new Error(
           "Starting from zero is only supported for savings scenarios.",
@@ -463,13 +549,21 @@ function build(
       s.startingCents = 0;
       s.scope = undefined;
     }
+    const durations = [...rest.matchAll(durationClause)];
+    if (durations.length > 1)
+      throw new Error("Choose one projection time period.");
+    const duration = durations[0];
+    // Duration clauses are not recurrence or category references ("for a month"
+    // describes the horizon, not monthly payments).
+    const withoutDuration = duration ? rest.replace(duration[0], "") : rest;
     // A quick reply such as "weekly" must not silently select a budget
     // with the same name. Users can explicitly name a budget with "use".
     const controlReply =
       follow &&
-      /^(?:once|weekly|biweekly|monthly|daily|yearly|in \d+ months?|starting (?:today|tomorrow|\d{4}-\d{2}-\d{2})|by \d{4}-\d{2}-\d{2})$/.test(
-        q,
-      );
+      (durationReply.test(q) ||
+        /^(?:once|weekly|biweekly|monthly|daily|yearly|starting (?:today|tomorrow|\d{4}-\d{2}-\d{2})|by \d{4}-\d{2}-\d{2})$/.test(
+          q,
+        ));
     const names = (
       controlReply || (starting && !rest.trim())
         ? []
@@ -484,7 +578,7 @@ function build(
           '(?:\\b(?:into|from|in|use|for|budget)\\s+(?:my\\s+)?|["“])' +
             escaped +
             '(?=$|[\\s"”.,!?])',
-        ).test(q)
+        ).test(withoutDuration)
       );
     });
     if (names.length > 1) throw new Error("Please choose one budget.");
@@ -535,7 +629,7 @@ function build(
       !/\bevery (?:2 weeks?|7 days|14 days)\b/.test(rest)
     )
       throw new Error("Use daily, weekly, biweekly, monthly or yearly.");
-    const frequency = findFrequency(rest);
+    const frequency = findFrequency(withoutDuration);
     if (frequency) {
       s.frequency = frequency;
       recognized = true;
@@ -564,7 +658,10 @@ function build(
       new RegExp("\\b(?:by|until|through)\\s+(" + datePattern + ")\\b"),
     );
     if (endMatch) {
+      if (duration)
+        throw new Error("Choose an end date or a time period, not both.");
       s.end = parseDate(endMatch[1], day);
+      s.duration = undefined;
       recognized = true;
       const left = rest.replace(endMatch[0], "");
       if (
@@ -577,28 +674,33 @@ function build(
       const d = parseDate(rest.replace(/[.!]$/, ""), day);
       recognized = true;
       if (!s.start && s.frequency && s.frequency !== "once") s.start = d;
-      else s.end = d;
+      else {
+        s.end = d;
+        s.duration = undefined;
+      }
     } else {
-      const duration = rest.match(/\bin\s+(\d+)\s+(day|week|month|year)s?\b/);
       if (duration) {
         recognized = true;
-        const n = Number(duration[1]);
-        if (n > 730) throw new Error("Choose a horizon within two years.");
-        s.end =
-          duration[2] === "month"
-            ? addMonths(day, n)
-            : duration[2] === "year"
-              ? addMonths(day, n * 12)
-              : addDays(day, n * (duration[2] === "week" ? 7 : 1));
+        const parsed = parseDuration(duration[2], duration[3]);
+        if (duration[1] === "in") {
+          s.end = durationEnd(day, parsed);
+          s.duration = undefined;
+        } else {
+          s.duration = parsed;
+          s.end = undefined;
+        }
       } else if (/\bnext week\b/.test(rest)) {
         recognized = true;
         s.end = addDays(day, 7);
+        s.duration = undefined;
       } else if (/\bnext month\b/.test(rest)) {
         recognized = true;
         s.end = addMonths(day, 1);
+        s.duration = undefined;
       } else if (/\btomorrow\b/.test(rest)) {
         recognized = true;
         s.end = addDays(day, 1);
+        s.duration = undefined;
       } else {
         const onDate = rest.match(
           new RegExp("\\bon\\s+(" + datePattern + ")\\b"),
@@ -607,13 +709,23 @@ function build(
           recognized = true;
           const d = parseDate(onDate[1], day);
           if (s.frequency && s.frequency !== "once") s.start = d;
-          else s.end = d;
+          else {
+            s.end = d;
+            s.duration = undefined;
+          }
         } else if (/\d{4}-\d{2}-\d{2}/.test(rest))
           throw new Error(
             "Use “by YYYY-MM-DD” for the horizon or “starting YYYY-MM-DD” for the first occurrence.",
           );
       }
     }
+    if (
+      !duration &&
+      /\b(?:in|for|over)\s+(?:[\d.]+|[a-z]+(?:[- ][a-z]+)?)\s+(?:days?|weeks?|months?|years?)\b/.test(
+        rest,
+      )
+    )
+      throw new Error("Use a whole number of days, weeks, months or years.");
     // Explicit, unsupported dates must not quietly become today's expense.
     if (/\b(?:by|until|through)\b/.test(rest) && !endMatch)
       throw new Error(
@@ -622,20 +734,20 @@ function build(
     if (/\b(?:every|each|per)\b/.test(rest) && !frequency && !follow)
       throw new Error("Choose daily, weekly, biweekly, monthly or yearly.");
     if (
-      /\b(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)\b|\bin\s+(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?|years?)\b/.test(
+      /\b(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)\b/.test(
         rest,
       )
     )
       throw new Error(
         "Please specify that date in YYYY-MM-DD or give the number of days, weeks, or months.",
       );
-    if (!s.frequency && s.action !== "save") s.frequency = "once";
+    if (!s.frequency && s.action !== "save" && !s.duration)
+      s.frequency = "once";
     // An unknown budget reference must not silently use all budgets.
     if (
       !names.length &&
-      !starting &&
       /\b(?:into|from|use)\s+(?:my\s+)?(?:budget\s+|["“])|\b(?:into|from)\s+(?!(?:now|zero|scratch|today|tomorrow|my paycheck)\b)[a-z]/.test(
-        q,
+        withoutDuration,
       )
     )
       throw new Error(
@@ -764,7 +876,12 @@ export function scenarioAnswer(
       "Are you starting a new savings goal, or adding to an existing budget? Tell me the budget name or say how much you're starting with (for example, “starting with $0”).",
       { choices: [{ label: "Start from $0", question: "starting with $0" }] },
     );
-  if (!s.end && s.frequency !== "once")
+  if (s.duration && (s.start || s.frequency === "once")) {
+    // A one-time action within a duration occurs at its start.
+    s.start ??= day;
+    s.end = durationEnd(s.start, s.duration);
+  }
+  if (!s.end && !s.duration && s.frequency !== "once")
     return clarify(
       "When would you like to know your balance? Choose a date or a time period.",
       {
@@ -780,7 +897,25 @@ export function scenarioAnswer(
     return clarify("Choose an end date between today and two years from now.", {
       dateChoice: { kind: "end", min: day, max: addDays(day, maxDays) },
     });
-  if (s.frequency !== "once" && !s.start)
+  if (s.frequency !== "once" && !s.start) {
+    let latestFirst = s.end ?? addDays(day, maxDays);
+    if (s.duration) {
+      // Binary search the latest first occurrence whose inclusive horizon
+      // stays within two years of the current workspace date.
+      let lo = 0,
+        hi = maxDays;
+      const max = addDays(day, maxDays);
+      if (durationEnd(day, s.duration) > max)
+        return clarify("Choose a time period within two years from today.", {
+          dateChoice: { kind: "end", min: day, max },
+        });
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (durationEnd(addDays(day, mid), s.duration) <= max) lo = mid;
+        else hi = mid - 1;
+      }
+      latestFirst = addDays(day, lo);
+    }
     return clarify(
       s.action === "save"
         ? "When will you make your first contribution?"
@@ -790,13 +925,14 @@ export function scenarioAnswer(
       {
         choices: [
           { label: "Today", question: "starting today" },
-          ...(addDays(day, 1) <= s.end!
+          ...(addDays(day, 1) <= latestFirst
             ? [{ label: "Tomorrow", question: "starting tomorrow" }]
             : []),
         ],
-        dateChoice: { kind: "start", min: day, max: s.end! },
+        dateChoice: { kind: "start", min: day, max: latestFirst },
       },
     );
+  }
   const end = s.end ?? s.start ?? day;
   const first = s.start ?? end;
   if (first > end && first <= addDays(day, maxDays))
@@ -881,6 +1017,9 @@ export function scenarioAnswer(
     const assumptions = [
       "Conditional projection, not a guaranteed forecast. No interest, taxes, inflation, unrecorded income or spending are inferred.",
       "The end date is inclusive; a month without a day means its first day unless you say “end of”.",
+      ...(s.duration
+        ? ["The requested duration runs from the first occurrence."]
+        : []),
       separate
         ? "Separate savings contributions only; no existing ledger income or bills included."
         : "Includes future dated transactions and recorded recurring bills due through the end date; assumes each happens and bills are not already paid. Recorded bill amounts and due dates may change.",

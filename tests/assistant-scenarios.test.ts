@@ -612,3 +612,98 @@ test("scenario context survives more than eight successive amount edits", () => 
   assert.equal(p.occurrences, 3);
   assert.equal(p.alternatives[0].projectedCents, 125000);
 });
+
+test("reported Luna comparison accepts a starting-from balance and spoken duration without counting it as an alternative", () => {
+  const day = new Date("2026-12-26T12:00:00Z");
+  const ledger = fixture();
+  const history = [
+    "Compare saving $100 versus $200 every two weeks for three months, starting from $0.",
+  ];
+  const first = scenarioAnswer(history[0], [], ledger, day)!;
+  assert.equal(first.kind, "clarification");
+  assert.match(first.answer, /first contribution/);
+  assert.equal(first.dateChoice?.kind, "start");
+  assert.ok(first.choices?.some((c) => c.question === "starting today"));
+  const p = scenarioAnswer("starting today", history, ledger, day)!.projection!;
+  assert.equal(p.separateSavings, true);
+  assert.equal(p.openingCents, 0);
+  assert.equal(p.firstOccurrence, "2026-12-26");
+  assert.equal(p.through, "2027-03-26");
+  assert.equal(p.frequency, "Bi-weekly");
+  assert.equal(p.occurrences, 7);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [70000, 140000],
+  );
+  history.push("starting today");
+  const edit = "What if I increase the $200 to $250?";
+  const revised = scenarioAnswer(edit, history, ledger, day)!.projection!;
+  assert.equal(revised.through, p.through);
+  assert.equal(revised.firstOccurrence, p.firstOccurrence);
+  assert.deepEqual(
+    revised.alternatives.map((a) => a.projectedCents),
+    [70000, 175000],
+  );
+  history.push(edit);
+  const extended = scenarioAnswer(
+    "What if I extend that to six months?",
+    history,
+    ledger,
+    day,
+  )!.projection!;
+  assert.equal(extended.through, "2027-06-26");
+  assert.equal(extended.firstOccurrence, p.firstOccurrence);
+  assert.equal(extended.occurrences, 14);
+  assert.deepEqual(
+    extended.alternatives.map((a) => a.projectedCents),
+    [140000, 350000],
+  );
+});
+
+test("relative duration starts at the confirmed first contribution, while an 'in' horizon starts today", () => {
+  const initial =
+    "Compare saving $100 vs $200 every two weeks for 3 months, starting from $25, starting 2027-01-31.";
+  const p = projection(initial);
+  assert.equal(p.firstOccurrence, "2027-01-31");
+  assert.equal(p.through, "2027-04-30");
+  assert.equal(p.openingCents, 2500);
+  assert.equal(p.occurrences, 7);
+  assert.deepEqual(
+    p.alternatives.map((a) => a.projectedCents),
+    [72500, 142500],
+  );
+  const moved = projection("What if I start saving in February instead?", [
+    initial,
+  ]);
+  assert.equal(moved.firstOccurrence, "2027-02-01");
+  assert.equal(moved.through, "2027-05-01");
+  const fixed = projection("by 2027-03-01", [initial]);
+  assert.equal(fixed.through, "2027-03-01");
+  const fromToday = projection(
+    "Save $100 weekly starting tomorrow in three months, starting from $0",
+  );
+  assert.equal(fromToday.firstOccurrence, "2026-12-24");
+  assert.equal(fromToday.through, "2027-03-23");
+});
+
+test("duration alone does not imply contribution frequency or allow invalid, conflicting, or duplicate inputs", () => {
+  assert.match(
+    ask("Save $100 for a month starting from $0")!.answer,
+    /How often/,
+  );
+  for (const input of [
+    "Compare saving $100 vs $200 vs $250 weekly for three months starting from $0",
+    "Compare saving $100 vs $200 weekly for 0 months starting from $0",
+    "Compare saving $100 vs $200 weekly for 2.5 months starting from $0",
+    "Compare saving $100 vs $200 weekly for 25 months starting from $0",
+    "Compare saving $100 vs $200 weekly for three months by 2027-02-01 starting from $0",
+    "Compare saving $100 vs $200 weekly for three months starting from $0 starting with $25",
+    "Compare saving $100 vs $200 weekly for three months starting from $0 into Savings",
+  ])
+    assert.equal(ask(input)?.kind, "clarification", input);
+  const q = "Compare saving $100 vs $200 every two weeks starting from $0.";
+  const r = ask("for three months", [q])!;
+  assert.equal(r.dateChoice?.kind, "start");
+  const p = projection("starting tomorrow", [q, "for three months"]);
+  assert.equal(p.through, "2027-03-24");
+});
